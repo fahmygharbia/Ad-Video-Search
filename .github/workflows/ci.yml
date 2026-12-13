@@ -217,7 +217,7 @@ jobs:
       matrix:
         include:
           - language: csharp
-            build: autobuild
+            build: manual
           - language: javascript-typescript
             build: none
     steps:
@@ -231,8 +231,14 @@ jobs:
 
       - uses: github/codeql-action/init@v3
         with:
-          language: ${{ matrix.language }}
+          languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build }}
+
+      # CodeQL's autobuilder does not read a .slnx, so the C# leg is built with the command CI already
+      # trusts. The other leg needs no build.
+      - name: Build for CodeQL
+        if: matrix.language == 'csharp'
+        run: dotnet build AdSearch.slnx --configuration Release
 
       - uses: github/codeql-action/analyze@v3
         with:
