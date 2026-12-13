@@ -1,7 +1,7 @@
 # Ad Video Search Tool
 
 Search the public ad libraries by keyword and download the ads you find. One .NET 10 API with an
-Angular front end, for media buyers who need to see what competitors are running and keep the
+Angular 20 front end, for media buyers who need to see what competitors are running and keep the
 creative on disk.
 
 A search returns ad cards from three sources in one shape: the Google Ads Transparency Center, the
@@ -10,35 +10,66 @@ multi-select. A download lands as a file and is deleted once it is delivered; a 
 or more becomes one streamed zip. Accounts, per-user quotas and terms acceptance sit in front of
 every search and every download.
 
-This page is the way into the project: what works, how the code is arranged, how to run it, and
-what is not here yet. The sections after it are the engineering record, written milestone by
-milestone against the technical design (v1.0, 13 December 2026), and they keep the measurements and
-the decisions behind each one.
+The front door is a public landing page at `/`, in English, Arabic and Spanish. Arabic lays the page
+out right to left rather than translating into a left-to-right box, and the theme follows the
+system's dark or light setting until a visitor picks one. The tool itself lives behind it at `/app`.
+
+This page is the way into the project: how to run it, how the code is arranged, what is checked and
+what is not there yet. The sections after it are the engineering record, written milestone by
+milestone against the technical design (v1.0, 13 December 2026).
+
+## Run the whole thing with one command
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:8080>. The landing page is at `/`, the tool at `/app`, and `/api` is
+proxied to the API container so the browser sees a single origin and the session cookie needs no
+CORS.
+
+The stack is three services: Postgres 18, the API and the screen behind nginx. There is no separate
+migrate step. The API brings the schema up and seeds the roles itself before it serves its first
+request (`AccountsSchema.InitializeAsync`), so `up` is the whole story. Postgres publishes 5432 so
+the test suite can run on the host against the same database.
+
+The compose file is a local run, not a deployment: the API runs in `Development` so the session
+cookie is not `Secure` over plain http on localhost, and every credential in it is a throwaway local
+one. The production topology is written at deploy time.
+
+One gap, stated rather than hidden: **Meta searches need the browser host, and the browser host is
+not in this stack.** It owns a real Chrome process, which needs a Chrome-capable image and the host's
+`Browser:Channel` set to the browser that image carries. Google and TikTok work from the stack as it
+is; a Meta search returns the source's own "unavailable" state until the host is added.
 
 ## What works today
 
 | Area | State |
 | --- | --- |
+| Landing page | `/`, three languages, real right-to-left for Arabic, system-driven dark and light with a visitor override. Static copy, no data behind it. |
 | Google Ads Transparency Center | Keyword search, cards, video download through the relay. Runs offline against responses captured from the live site. |
 | Meta Ad Library | Keyword search behind a real browser: the site answers a plain HTTP client with a 403 and a JavaScript challenge, so a separate browser host renders the page. The one-page cap is declared in the capability map rather than hidden. |
 | TikTok Creative Center | Keyword search and a real 720p mp4 download, with the request signature read from the site's own bundle and re-extracted when it rotates. |
-| Search screen | Angular 20: the cards, the ten filters, multi-select, the download queue and the per-source states. |
+| Search screen | Angular 20 at `/app`: the cards, the ten filters, multi-select, the download queue and the per-source states. |
 | Batch download | Three or more ads become one queue and one zip, streamed entry by entry, with pause, resume, cancel and a per-entry retry unit. |
 | Accounts | Registration, sign-in, sign-out, ASP.NET Core Identity password hashing, lockout after five wrong passwords, administrator suspend. |
 | Quotas | Server-enforced: 20 searches an hour, 40 a day, 30 downloads a day, one search and two downloads at a time. A refusal is a 429 with a sentence, not an empty result. |
 | Terms | Acceptance recorded with the document version and a timestamp. A version change puts every account back through the gate. |
-| Sign-in and the terms gate | Angular screens for sign-in and registration. The terms are shown with their version and accepted in the same step that creates the account; a session cookie rides on every call, and a 401 sends the user to sign-in and back to where they were. A refusal for quota or for a stale terms version is shown with the API's own sentence. |
-| Tests | 296. 292 run on every build, 55 of them against a real Postgres, and 4 are opt-in live smoke tests that reach the real ad libraries. |
+| Tests | 296: 295 .NET (55 against a real Postgres, 4 opt-in live smoke tests) and 1 example in the screen. |
 
 ## Not here yet
 
+- **The screen has no test coverage.** What exists is scaffolding: a Karma runner wired into CI and
+  one example test that proves it runs. It is there so the structure is sound and obvious, not to
+  suggest the screen is covered.
+- Meta in Docker, as described above: the browser host is not part of the compose stack.
 - No shared cache and no download buckets (the design's politeness milestone), no status page and no
   source health history (M7).
 - The terms documents point at `example.invalid`. The name, version and URL are configuration, so
   publishing real documents is a settings change.
 - No mail transport, so email confirmation is implemented and off.
-- The screen has no unit tests: there are no spec files under `web/src`, so CI builds it and there
-  is nothing to run.
+- No NuGet licence audit: the free tool that does it could not run in the environment this was built
+  in, so licences are gated for npm production dependencies and not for NuGet. See Checks below.
 
 ## How the code is arranged
 
@@ -61,9 +92,9 @@ against the compiled assemblies.
 | `src/AdSearch.Relay` | The temporary file a download passes through, its sweeper, and the streaming zip. |
 | `src/AdSearch.Api` | The composition root and the routes. |
 | `src/AdSearch.Sources.Testing` | The fakes and fixtures the tests share. |
-| `web/` | The Angular 20 screen. |
+| `web/` | The Angular 20 screen: the landing page, the tool, the three languages and the theme. |
 
-## Quick start
+## Running it without Docker
 
 Prerequisites: the .NET SDK `global.json` pins (10.0.405), Node 22 for the screen, and Postgres 18.
 
@@ -73,9 +104,6 @@ dotnet run --project src/AdSearch.BrowserHost       # Chrome, loopback only, por
 ASPNETCORE_URLS=http://127.0.0.1:5210 dotnet run --project src/AdSearch.Api
 cd web && npm ci && npm start                       # port 4200, /api proxied to 5210
 ```
-
-`docker-compose.yml` also starts Redis. Nothing in this tree connects to it: the quota counters and
-the session are in Postgres, which is one of the defaults listed in the M6 section.
 
 `Relay:TempRoot` defaults to `/var/lib/adsearch/tmp`, which the compose service mounts as a volume.
 Running the API directly on a machine where that path is not writable means pointing
@@ -100,28 +128,43 @@ the local ones. The settings that change behaviour:
 | `Relay:TempRoot`, `Relay:MaxAgeMinutes`, `Relay:GlobalMaxBytes` | Where a download waits, for how long, and the ceiling across all users. |
 | `Sources:Meta:BrowserHostBaseAddress` | Where the API finds the browser host. |
 
-Each milestone section below carries the full table for the settings it introduced, with the values
-it shipped with and why.
+Each milestone section below carries the full table for the settings it introduced.
 
-## Build, test and continuous integration
+## Checks
+
+Every check runs in `.github/workflows/ci.yml` on stock GitHub-hosted runners, and every tool is free
+for a public repository. The table separates what can fail the run from what only reports, because a
+check nobody can fail is a check nobody reads.
+
+| Check | Effect | What it covers |
+| --- | --- | --- |
+| `dotnet format --verify-no-changes` | **gates** | Formatting. Two whitespace faults in the tree failed it the first time it ran, and were fixed. |
+| `dotnet build` | **gates** | Analyzer findings, because `TreatWarningsAsErrors` is on, and vulnerable NuGet packages through `NuGetAudit`. |
+| `dotnet test` | **gates** | 295 tests, including the architecture tests that enforce the dependency rules. |
+| `dotnet list package --vulnerable` | **gates** | Known-vulnerable NuGet packages, including transitive ones, named in the log. |
+| `dotnet-coverage` | advises | Line coverage, uploaded as an artifact. No baseline exists, so there is nothing honest to gate against yet. |
+| `npm audit --omit=dev` | **gates** | Advisories in dependencies that ship to a browser. |
+| `npm audit` (full) | advises | The build toolchain's own advisories: 19 today, 18 moderate and 1 high in `tar` through the Angular CLI. Clearing them needs a breaking upgrade, so they are printed on every run rather than hidden. |
+| `license-checker-rseidelsohn` | **gates** | Copyleft (GPL, AGPL, LGPL) in production npm dependencies. |
+| `npm run build` | **gates** | The Angular production build. |
+| `npm run test:ci` | **gates** | The screen's one example test, headless Chrome. |
+| gitleaks | **gates** | Committed secrets. `.gitleaks.toml` allowlists exactly one rule on two paths: `generic-api-key` under `fixtures/` (2 MB of captured third-party HTML) and under `tests/` (constants like `DefaultPassword`). A provider token or a private key still fails there, which was tested by planting one. |
+| hadolint | **gates** | Both Dockerfiles, at warning level. Its info rules are style notes. |
+| trivy (filesystem) | **gates** | Known vulnerabilities, secrets and Docker/compose misconfiguration at HIGH and CRITICAL. |
+| trivy (API image) | **gates** | The same, on the image that would ship, ignoring findings with no fix available. |
+| `docker compose up` and a smoke test | **gates** | That the one command in this README actually works: the landing page is served, the open terms route answers through the proxy (which means the API migrated and seeded), and an anonymous search is refused with 401. |
+| CodeQL, C# and TypeScript | advises | Static analysis, uploaded to the repository's Security tab. CodeQL reports rather than fails. |
+| NuGet licence audit | not wired | The free tool for it (`dotnet-project-licenses`) would not start in the environment this was built in, and a licence gate that cannot run is worse than none. Stated here so it is not mistaken for covered. |
+
+## Build and test
 
 ```bash
 dotnet build AdSearch.slnx
-dotnet test AdSearch.slnx           # the 54 account tests need Postgres, see the M6 section
-cd web && npm ci && npm run build
+dotnet test AdSearch.slnx           # the 55 account tests need Postgres, see the M6 section
+cd web && npm ci && npm run build && npm run test:ci
 ```
 
-`.github/workflows/ci.yml` runs exactly that on every push to `main` and every pull request, on
-GitHub-hosted runners:
-
-| Job | What it does |
-| --- | --- |
-| `.NET build and test` | Starts a `postgres:18-alpine` service container, restores, builds in Release, then runs all five test projects through `dotnet test AdSearch.slnx`. |
-| `Angular build` | `npm ci` against the committed lock file, then `npm run build`. |
-
-Nothing is deployed, no repository secret is needed, and the four live smoke tests stay opt-in, so
-CI never touches the real ad libraries. The screen's Karma target is configured but has no spec
-files to run, so CI builds the screen rather than pretending to test it.
+The test runner is Microsoft.Testing.Platform, opted into through `global.json`.
 
 ## M5: batch download, the streamed zip, and pause/resume
 
@@ -302,14 +345,6 @@ cd web && npm install && npm start        # port 4200, /api proxied to 5210
 `web/proxy.conf.json` points the dev server at port 5210. The first `npm install` is the only step
 that needs the network; after that `npm start` and `npm run build` are offline.
 
-## Build and test
-
-```bash
-dotnet build AdSearch.slnx
-dotnet test AdSearch.slnx
-```
-
-The test runner is Microsoft.Testing.Platform, opted into through `global.json`.
 
 Three tests need the network and two of them also a browser; all three are opt-in (see "Running it"
 in the M2 section):

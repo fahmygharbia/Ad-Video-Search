@@ -37,7 +37,7 @@ public sealed class CacheCoordinator
 
         var lazy = _inFlight.GetOrAdd(
             key,
-            _ => new Lazy<Task<SearchOutcome>>(                async () =>
+            _ => new Lazy<Task<SearchOutcome>>(async () =>
                 {
                     try
                     {

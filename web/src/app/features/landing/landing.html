@@ -1,0 +1,153 @@
+<div class="landing" [attr.dir]="dir()" [attr.lang]="lang()">
+  <header class="landing-nav">
+    <a class="landing-brand" routerLink="/">
+      <span class="brand-mark" aria-hidden="true">AV</span>
+      <span>{{ t('brand') }}</span>
+    </a>
+
+    <nav class="landing-links">
+      <button
+        type="button"
+        class="text-button theme-toggle"
+        [attr.aria-label]="t('nav.theme.system')"
+        (click)="theme.cycle()">
+        <span class="theme-dot" [attr.data-choice]="theme.choice()" aria-hidden="true"></span>
+        {{ t('nav.theme.' + theme.choice()) }}
+      </button>
+
+      <div class="lang-switch" role="group" [attr.aria-label]="t('nav.language')">
+        @for (language of languages; track language.id) {
+          <button
+            type="button"
+            class="lang-option"
+            [class.is-on]="lang() === language.id"
+            [attr.aria-pressed]="lang() === language.id"
+            (click)="setLanguage(language.id)">
+            {{ language.label }}
+          </button>
+        }
+      </div>
+
+      <a class="link-button" routerLink="/app">{{ t('nav.signIn') }}</a>
+      <a class="button button-primary" routerLink="/app">{{ t('nav.create') }}</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <p class="hero-eyebrow">{{ t('hero.eyebrow') }}</p>
+    <h1>{{ t('hero.title') }}</h1>
+    <p class="hero-lede">{{ t('hero.lede') }}</p>
+
+    <div class="hero-actions">
+      <a class="button button-primary hero-cta" routerLink="/app">{{ t('nav.create') }}</a>
+      <a class="button hero-cta" routerLink="/app">{{ t('nav.signIn') }}</a>
+    </div>
+
+    <p class="hero-note">{{ t('hero.note') }}</p>
+  </section>
+
+  <section class="landing-section">
+    <h2>{{ t('sources.title') }}</h2>
+    <p class="section-lede">{{ t('sources.lede') }}</p>
+
+    <div class="source-cards">
+      <article class="source-card">
+        <span class="chip chip-platform" data-source="Meta">Meta</span>
+        <h3>Meta Ad Library</h3>
+        <p class="source-gives">{{ t('meta.gives') }}</p>
+        <p class="source-limit">{{ t('meta.limit') }}</p>
+      </article>
+
+      <article class="source-card">
+        <span class="chip chip-platform" data-source="Google">Google</span>
+        <h3>Google Transparency Center</h3>
+        <p class="source-gives">{{ t('google.gives') }}</p>
+        <p class="source-limit">{{ t('google.limit') }}</p>
+      </article>
+
+      <article class="source-card">
+        <span class="chip chip-platform" data-source="TikTok">TikTok</span>
+        <h3>TikTok Creative Center</h3>
+        <p class="source-gives">{{ t('tiktok.gives') }}</p>
+        <p class="source-limit">{{ t('tiktok.limit') }}</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="landing-section">
+    <h2>{{ t('how.title') }}</h2>
+
+    <ol class="steps">
+      <li>
+        <span class="step-number">1</span>
+        <h3>{{ t('how.step1.title') }}</h3>
+        <p>{{ t('how.step1.body') }}</p>
+      </li>
+      <li>
+        <span class="step-number">2</span>
+        <h3>{{ t('how.step2.title') }}</h3>
+        <p>{{ t('how.step2.body') }}</p>
+      </li>
+      <li>
+        <span class="step-number">3</span>
+        <h3>{{ t('how.step3.title') }}</h3>
+        <p>{{ t('how.step3.body') }}</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="landing-section limits">
+    <h2>{{ t('limits.title') }}</h2>
+    <ul class="limits-list">
+      <li>{{ t('limits.1') }}</li>
+      <li>{{ t('limits.2') }}</li>
+      <li>{{ t('limits.3') }}</li>
+      <li>{{ t('limits.4') }}</li>
+      <li>{{ t('limits.5') }}</li>
+    </ul>
+  </section>
+
+  <section class="landing-section plans">
+    <h2>{{ t('plans.title') }}</h2>
+    <p class="section-lede">{{ t('plans.lede') }}</p>
+
+    <div class="plan-cards">
+      <article class="plan-card">
+        <h3>{{ t('plans.starter') }}</h3>
+        <p class="plan-price">{{ t('plans.price') }}</p>
+        <p class="plan-note">{{ t('plans.starter.note') }}</p>
+      </article>
+      <article class="plan-card is-featured">
+        <h3>{{ t('plans.studio') }}</h3>
+        <p class="plan-price">{{ t('plans.price') }}</p>
+        <p class="plan-note">{{ t('plans.studio.note') }}</p>
+      </article>
+      <article class="plan-card">
+        <h3>{{ t('plans.team') }}</h3>
+        <p class="plan-price">{{ t('plans.price') }}</p>
+        <p class="plan-note">{{ t('plans.team.note') }}</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="landing-cta">
+    <h2>{{ t('cta.title') }}</h2>
+    <p>{{ t('cta.body') }}</p>
+    <a class="button button-primary hero-cta" routerLink="/app">{{ t('nav.create') }}</a>
+  </section>
+
+  <footer class="landing-foot">
+    <div class="landing-brand">
+      <span class="brand-mark" aria-hidden="true">AV</span>
+      <span>{{ t('brand') }}</span>
+    </div>
+
+    <nav class="foot-links">
+      <a class="link-button" routerLink="/app">{{ t('nav.signIn') }}</a>
+      <a class="link-button" routerLink="/app">{{ t('nav.create') }}</a>
+      @for (document of documents(); track document.document) {
+        <a class="link-button" [href]="document.url" target="_blank" rel="noopener noreferrer">{{ document.document }}</a>
+      }
+    </nav>
+  </footer>
+</div>

@@ -5,6 +5,24 @@
   <title>Ad Video Search</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <!-- An explicit theme choice is applied before the app boots, so the first paint is never the
+       wrong theme. With no choice stored, CSS follows the operating system on its own. -->
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem('adsearch.theme');
+        if (stored === 'light' || stored === 'dark') {
+          document.documentElement.dataset.theme = stored;
+        }
+        var lang = localStorage.getItem('adsearch.lang');
+        if (lang === 'ar' || lang === 'en' || lang === 'es') {
+          document.documentElement.lang = lang;
+          document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>

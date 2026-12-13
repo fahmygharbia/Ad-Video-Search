@@ -1,0 +1,22 @@
+# The default gitleaks rules, with two allowlists. Both exist because one heuristic rule,
+# generic-api-key, fires on text that is not a credential:
+#
+#   fixtures/  captured responses from the three public ad libraries: 2 MB of third-party HTML and
+#              JSON whose high-entropy runs the rule reads as keys. They are not.
+#   tests/     constants a test types on purpose, such as DefaultPassword = "Buyer-Passw0rd".
+#
+# The allowlist names the rule and the paths, so every other rule still fires there: a GitHub token,
+# an AWS key or a private key committed under tests/ or fixtures/ still fails the build.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The generic-api-key heuristic on captured third-party HTML and on test constants"
+paths = ['''^fixtures/''', '''^tests/''']
+targetRules = ["generic-api-key"]
+
+# Build output and installed packages are never in the repository (the gitignores keep them out), so
+# this only stops a local `gitleaks dir .` from reading a bin/ folder that a build just produced.
+[[allowlists]]
+description = "Build output and installed packages, which a checkout does not contain"
+paths = ['''/bin/''', '''/obj/''', '''/node_modules/''', '''/dist/''', '''\.angular/''']

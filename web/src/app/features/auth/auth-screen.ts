@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { HttpErrorResponse } from '@angular/common/http';
 import { COUNTRIES } from '../../core/models';
 import { Session, TermsDocument } from '../../core/session';
+import { Locale } from '../../core/i18n';
+import { problemText } from '../../core/errors';
 
 /**
  * The front door: sign in, or register. Registration records acceptance in the same step the
@@ -110,6 +112,7 @@ import { Session, TermsDocument } from '../../core/session';
 })
 export class AuthScreenComponent {
   private readonly session = inject(Session);
+  private readonly locale = inject(Locale);
 
   readonly mode = signal<'sign-in' | 'register'>('sign-in');
   readonly email = signal('');
@@ -171,7 +174,7 @@ export class AuthScreenComponent {
         await this.session.register(this.email().trim(), this.password(), this.country(), this.documents());
       }
     } catch (error: unknown) {
-      this.problem.set(sentenceFor(error));
+      this.problem.set(problemText(error, this.locale, 'That did not work. Check the API is running and try again.'));
     }
   }
 }

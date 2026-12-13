@@ -1,13 +1,13 @@
-# Local development dependencies only (design 12.1): Redis and Postgres, plus the temporary
-# volume the relay writes to. The production topology (Caddy, two app containers, the browser
-# host, the temp volume) is written at deploy time, not here.
+# One command brings the product up: Postgres, the API and the screen.
+#
+#   docker compose up --build        then open http://localhost:8080
+#
+# This is a local run, not a deployment. The API runs in Development so the session cookie is not
+# Secure over plain http on localhost, and every credential here is a throwaway local one.
+#
+# There is no separate migrate step: the API brings the schema up and seeds the roles itself before
+# it serves its first request (AccountsSchema.InitializeAsync), so `up` is the whole story.
 services:
-  redis:
-    image: redis:8-alpine
-    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
-    ports:
-      - "6379:6379"
-
   postgres:
     image: postgres:18-alpine
     environment:
@@ -15,22 +15,41 @@ services:
       POSTGRES_USER: adsearch
       POSTGRES_PASSWORD: local-development-only
     ports:
+      # Published so the test suite can run on the host against the same database, as it does today.
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adsearch -d adsearch"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
-      Relay__TempRoot: /var/lib/adsearch/tmp
-      # The account database. A secret in a real deployment, so it comes from the environment;
-      # these are the compose Postgres credentials and nothing else uses them.
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Accounts: Host=postgres;Port=5432;Database=adsearch;Username=adsearch;Password=local-development-only
       Accounts__IpHashPepper: local-compose-pepper-change-me
+      Accounts__AdministratorEmails__0: admin@adsearch.test
+      Accounts__PublicBaseUrl: http://localhost:8080/
+      Relay__TempRoot: /var/lib/adsearch/tmp
     volumes:
       - temp-data:/var/lib/adsearch/tmp
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
 
 volumes:
   postgres-data:

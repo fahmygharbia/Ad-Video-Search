@@ -26,7 +26,8 @@ internal static class DesignDependencyRules
             ["AdSearch.Sources.TikTok"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions"],
             ["AdSearch.Sources.Testing"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions", "AdSearch.Browser"],
             ["AdSearch.Application"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions"],
-            ["AdSearch.Infrastructure"] = ["AdSearch.Domain", "AdSearch.Application", "AdSearch.Sources.Abstractions"],            ["AdSearch.Relay"] = ["AdSearch.Domain"],
+            ["AdSearch.Infrastructure"] = ["AdSearch.Domain", "AdSearch.Application", "AdSearch.Sources.Abstractions"],
+            ["AdSearch.Relay"] = ["AdSearch.Domain"],
             ["AdSearch.BrowserHost"] = ["AdSearch.Browser"],
             ["AdSearch.Api"] =
             [

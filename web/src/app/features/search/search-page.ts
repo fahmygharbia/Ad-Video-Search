@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { HttpErrorResponse } from '@angular/common/http';
 import { Api, DownloadRefused } from '../../core/api';
 import { Session } from '../../core/session';
+import { Locale } from '../../core/i18n';
+import { problemOf, problemText } from '../../core/errors';
 import {
   activeFilterCount,
   applyFilters,
@@ -38,6 +40,7 @@ import { FilterBarComponent } from '../filters/filter-bar';
 export class SearchPageComponent {
   private readonly api = inject(Api);
   readonly session = inject(Session);
+  private readonly locale = inject(Locale);
 
   /** A refusal for quota, in the API's own sentence, with the moment it unlocks. */
   readonly quotaRefusal = signal<QuotaRefusal | null>(null);
@@ -261,32 +264,21 @@ export class SearchPageComponent {
   }
 
   private problemText(error: unknown): string {
-    const body = (error as { error?: { errors?: Record<string, string[]>; title?: string } }).error;
-
-    if (body?.errors) {
-      return Object.values(body.errors).flat().join(' ');
-    }
-
-    if (body?.title) {
-      return body.title;
-    }
-
-    return 'The search did not run. Check that the API is up and try again.';
+    // One seam: a code with a translation wins, the API's message is the temporary fallback.
+    return problemText(error, this.locale, 'The search did not run. Check that the API is up and try again.');
   }
 
   /** Turns a 429 into the sentence, the wait and the meter, using the API's own words. */
   private noteQuotaRefusal(error: unknown): void {
-    const body = (error as HttpErrorResponse).error as {
-      message?: string;
-      retryAfterSeconds?: number;
-      limit?: string;
-      cap?: number;
-    } | null;
+    const problem = problemOf(error);
+    const values = problem?.values ?? {};
+    const retryAfter =
+      Number(values['retryAfterSeconds'] ?? (problem as { retryAfterSeconds?: number } | null)?.retryAfterSeconds ?? 0);
 
     this.quotaRefusal.set({
-      message: body?.message ?? 'This request is over the limit for your account.',
-      unlockAt: Date.now() + Math.max(0, body?.retryAfterSeconds ?? 0) * 1000,
-      limit: body?.limit ?? null,
+      message: problemText(error, this.locale, 'This request is over the limit for your account.'),
+      unlockAt: Date.now() + Math.max(0, retryAfter) * 1000,
+      limit: typeof values['limit'] === 'string' ? values['limit'] : null,
     });
 
     this.startClock();

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Session, TermsDocument } from '../../core/session';
-import { sentenceFor } from './auth-screen';
+import { Locale } from '../../core/i18n';
+import { problemText } from '../../core/errors';
 
 /**
  * The gate a stale terms version closes (design 10.4). Only the documents the API reports as owed
@@ -53,6 +54,7 @@ import { sentenceFor } from './auth-screen';
 })
 export class TermsGateComponent {
   private readonly session = inject(Session);
+  private readonly locale = inject(Locale);
 
   readonly owed = computed(() => this.session.terms()?.unaccepted ?? []);
   readonly busy = this.session.busy;
@@ -66,7 +68,7 @@ export class TermsGateComponent {
         await this.accept(document);
       }
     } catch (error: unknown) {
-      this.problem.set(sentenceFor(error));
+      this.problem.set(problemText(error, this.locale, 'That did not work. Check the API is running and try again.'));
     }
   }
 

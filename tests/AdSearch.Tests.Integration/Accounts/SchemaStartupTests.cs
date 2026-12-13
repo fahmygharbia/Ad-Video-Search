@@ -31,7 +31,8 @@ public sealed class SchemaStartupTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var admin = new NpgsqlConnectionStringBuilder(
-            Environment.GetEnvironmentVariable("ADSEARCH_TEST_DB") ?? DefaultAdmin) { Database = "postgres" };
+            Environment.GetEnvironmentVariable("ADSEARCH_TEST_DB") ?? DefaultAdmin)
+        { Database = "postgres" };
 
         await RecreateAsync(admin.ConnectionString, cancellationToken);
 
