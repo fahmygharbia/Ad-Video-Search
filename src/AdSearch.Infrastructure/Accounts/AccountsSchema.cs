@@ -42,44 +42,72 @@ public static class AccountsSchema
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        await using var scope = services.CreateAsyncScope();
-
-        var db = scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
-        await db.Database.MigrateAsync(ct).ConfigureAwait(false);
-
-        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
+            await db.Database.MigrateAsync(ct).ConfigureAwait(false);
+        }
 
         foreach (var name in AccountRoles.All)
         {
-            await EnsureRoleAsync(roles, name).ConfigureAwait(false);
+            await EnsureRoleAsync(services, name).ConfigureAwait(false);
         }
     }
 
     /// <summary>
-    /// Makes one role exist, and treats "it already exists" as success.
+    /// Makes one role exist, and treats "it exists now" as success however that came about.
     /// </summary>
     /// <remarks>
-    /// The check and the create are two statements, so two instances starting at the same moment can
-    /// both find the role missing and both insert it. The database keeps one and refuses the other
-    /// with a duplicate key on RoleNameIndex. That refusal is the outcome we wanted, so it is not a
-    /// failure: the role exists afterwards, which is all this method promises. Anything that leaves
-    /// the role missing is a failure and is raised.
+    /// Two instances can start at the same moment. Both find the role missing, both insert it, and
+    /// the database keeps one and refuses the other with a duplicate key on RoleNameIndex. That
+    /// refusal is the state we were asking for, so it is not a failure. It arrives as an exception
+    /// rather than a result: <see cref="RoleManager{TUser}.CreateAsync"/> does not catch the store's
+    /// save. The decision is therefore made after the attempt, by asking the database whether the
+    /// role is there, and the original refusal is only reported when it is not.
     /// </remarks>
-    private static async Task EnsureRoleAsync(RoleManager<IdentityRole<Guid>> roles, string name)
+    private static async Task EnsureRoleAsync(IServiceProvider services, string name)
     {
-        if (await roles.RoleExistsAsync(name).ConfigureAwait(false))
+        if (await RoleExistsAsync(services, name).ConfigureAwait(false))
         {
             return;
         }
 
-        var created = await roles.CreateAsync(new IdentityRole<Guid>(name)).ConfigureAwait(false);
+        string? refusal = null;
 
-        if (created.Succeeded || await roles.RoleExistsAsync(name).ConfigureAwait(false))
+        try
+        {
+            // A scope of its own, so a refused insert cannot leave a context behind for the check below.
+            await using var scope = services.CreateAsyncScope();
+
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+            var created = await roles.CreateAsync(new IdentityRole<Guid>(name)).ConfigureAwait(false);
+
+            if (created.Succeeded)
+            {
+                return;
+            }
+
+            refusal = string.Join("; ", created.Errors.Select(error => error.Description));
+        }
+        catch (DbUpdateException refused)
+        {
+            refusal = refused.InnerException?.Message ?? refused.Message;
+        }
+
+        if (await RoleExistsAsync(services, name).ConfigureAwait(false))
         {
             return;
         }
 
-        throw new InvalidOperationException(
-            $"The role '{name}' could not be created: {string.Join("; ", created.Errors.Select(error => error.Description))}");
+        throw new InvalidOperationException($"The role '{name}' could not be created: {refusal}");
+    }
+
+    private static async Task<bool> RoleExistsAsync(IServiceProvider services, string name)
+    {
+        await using var scope = services.CreateAsyncScope();
+
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+
+        return await roles.RoleExistsAsync(name).ConfigureAwait(false);
     }
 }
