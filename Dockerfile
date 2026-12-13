@@ -23,6 +23,14 @@ RUN dotnet publish src/AdSearch.Api/AdSearch.Api.csproj --configuration Release 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
+# Npgsql loads libgssapi at startup, and the runtime image does not carry it: without this the API
+# exits before it binds a port, and the first thing anyone sees is a 502 from the proxy. The version
+# is not pinned because the base image's package set moves and a pinned build would rot.
+# hadolint ignore=DL3008
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
+
 # The relay writes downloads here and deletes them; the directory is a volume in compose so a
 # container restart does not leave a file behind in a layer.
 RUN mkdir -p /var/lib/adsearch/tmp && chown -R app:app /var/lib/adsearch
