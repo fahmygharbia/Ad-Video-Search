@@ -7,18 +7,18 @@ namespace AdSearch.Domain;
 /// </summary>
 public enum QuotaLimit
 {
-    /// <summary>20 searches an hour at the design's starting values, halved while the account ramps.</summary>
+    /// <summary>The plan's hourly search allowance, halved while a new free account ramps.</summary>
     SearchesPerHour,
 
-    /// <summary>40 searches a day, halved while the account ramps.</summary>
+    /// <summary>The plan's daily search allowance, halved while a new free account ramps.</summary>
     SearchesPerDay,
 
-    /// <summary>30 downloads a day, halved while the account ramps.</summary>
+    /// <summary>The plan's daily download allowance, halved while a new free account ramps.</summary>
     DownloadsPerDay,
 
-    /// <summary>One search in flight at a time, so one user cannot hold every source slot.</summary>
+    /// <summary>One search in flight at a time, so one user cannot hold every source slot. The same for every plan.</summary>
     ConcurrentSearches,
 
-    /// <summary>Two downloads in flight at a time.</summary>
+    /// <summary>Two downloads in flight at a time. The same for every plan.</summary>
     ConcurrentDownloads,
 }

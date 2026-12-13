@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net;
 using System.Net.Http.Json;
 using AdSearch.Api.Accounts;
@@ -157,9 +158,17 @@ public sealed class AccountRoutesTests : IClassFixture<AccountsApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, unknownEmail.StatusCode);
+
+        // The two answers are the same document, down to the code the client translates. The only
+        // thing that differs is the trace id, which belongs to the request rather than to the
+        // account and so tells an attacker nothing.
+        using var wrong = JsonDocument.Parse(await wrongPassword.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var unknown = JsonDocument.Parse(await unknownEmail.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal("account.credentials_invalid", wrong.RootElement.GetProperty("code").GetString());
         Assert.Equal(
-            await wrongPassword.Content.ReadAsStringAsync(TestContext.Current.CancellationToken),
-            await unknownEmail.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            WithoutTrace(wrong.RootElement),
+            WithoutTrace(unknown.RootElement));
     }
 
     [Fact]
@@ -265,5 +274,17 @@ public sealed class AccountRoutesTests : IClassFixture<AccountsApiFactory>
         Assert.Equal(2, usage.ConcurrentDownloads);
         Assert.Equal(0, usage.SearchesThisHour);
         Assert.Equal(0, usage.DownloadsToday);
+    }
+
+    /// <summary>The problem document with the one per-request member removed.</summary>
+    private static string WithoutTrace(JsonElement problem)
+    {
+        var members = problem
+            .EnumerateObject()
+            .Where(member => !string.Equals(member.Name, "traceId", StringComparison.Ordinal))
+            .OrderBy(member => member.Name, StringComparer.Ordinal)
+            .Select(member => $"{member.Name}={member.Value.GetRawText()}");
+
+        return string.Join('&', members);
     }
 }

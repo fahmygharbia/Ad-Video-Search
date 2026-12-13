@@ -1,3 +1,4 @@
+using AdSearch.Application.Billing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,8 +34,10 @@ public sealed class AccountsDbContextFactory : IDesignTimeDbContextFactory<Accou
 }
 
 /// <summary>
-/// Brings the schema up and makes sure the two roles exist. It runs once at startup, before the
-/// first request, so a missing table is a failed deploy rather than a failed search.
+/// Brings the schema up, makes sure the two roles exist, and makes sure the plan catalogue has its
+/// free plan and every account has a subscription. It runs once at startup, before the first
+/// request, so a missing table or a missing fallback plan is a failed deploy rather than a failed
+/// search.
 /// </summary>
 public static class AccountsSchema
 {
@@ -42,16 +45,27 @@ public static class AccountsSchema
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        await using (var scope = services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
-            await db.Database.MigrateAsync(ct).ConfigureAwait(false);
-        }
+        await using var scope = services.CreateAsyncScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
+        await db.Database.MigrateAsync(ct).ConfigureAwait(false);
 
         foreach (var name in AccountRoles.All)
         {
             await EnsureRoleAsync(services, name).ConfigureAwait(false);
         }
+
+        // The free plan is the fallback every account resolves to, so it has to exist before the
+        // first request can be priced. Its numbers are the ones this product shipped with, read
+        // from configuration once; after this the row is the truth.
+        var seed = scope.ServiceProvider.GetRequiredService<FreePlanSeed>();
+        var plans = scope.ServiceProvider.GetRequiredService<IPlanStore>();
+        var free = await plans.EnsureSeedAsync(seed, ct).ConfigureAwait(false);
+
+        // A database that predates plans has accounts with no subscription. They get the free plan,
+        // which is exactly where they were before, rather than a refusal.
+        var subscriptions = scope.ServiceProvider.GetRequiredService<ISubscriptionStore>();
+        await subscriptions.BackfillAsync(free.Id, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
     }
 
     /// <summary>

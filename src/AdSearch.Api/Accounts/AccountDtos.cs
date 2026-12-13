@@ -60,7 +60,11 @@ public sealed record AccountDto(
     }
 }
 
-/// <summary>The usage meter: what was used against the limit in force now, and when each window renews.</summary>
+/// <summary>
+/// The usage meter: what was used against the limit in force now, when each window renews, and which
+/// plan those limits came from. The plan's code travels with the numbers so a screen can say what
+/// the account is on as well as what it has left.
+/// </summary>
 public sealed record QuotaDto(
     int SearchesThisHour,
     int SearchesPerHour,
@@ -71,7 +75,9 @@ public sealed record QuotaDto(
     int ConcurrentSearches,
     int ConcurrentDownloads,
     DateTimeOffset HourRenewsAt,
-    DateTimeOffset DayRenewsAt)
+    DateTimeOffset DayRenewsAt,
+    string PlanCode,
+    bool Ramped)
 {
     public static QuotaDto From(UsageReport report)
     {
@@ -87,7 +93,9 @@ public sealed record QuotaDto(
             report.Limits.ConcurrentSearches,
             report.Limits.ConcurrentDownloads,
             report.HourRenewsAt,
-            report.DayRenewsAt);
+            report.DayRenewsAt,
+            report.Limits.PlanCode,
+            report.Limits.Ramped);
     }
 }
 
@@ -116,8 +124,8 @@ public sealed record TermsStateDto(
     private static TermsDocumentDto ToDto(TermsDocument document) => new(document.Name, document.Version, document.Url);
 }
 
-/// <summary>The whole account page in one answer: the account, what it used and what it agreed to.</summary>
-public sealed record AccountSummaryDto(AccountDto Account, QuotaDto Usage, TermsStateDto Terms);
+/// <summary>The whole account page in one answer: the account, what it used, what it agreed to and the plan it is on.</summary>
+public sealed record AccountSummaryDto(AccountDto Account, QuotaDto Usage, TermsStateDto Terms, AccountSubscriptionDto Subscription);
 
 /// <summary>
 /// Issues the session cookie. One place builds the claims, so a session cannot be minted with a

@@ -1,13 +1,16 @@
 using System.Globalization;
+using AdSearch.Application;
 using AdSearch.Application.Accounts;
+using AdSearch.Application.Billing;
 using Microsoft.AspNetCore.Authentication;
 
 namespace AdSearch.Api.Accounts;
 
 /// <summary>
-/// Registration, sign-in, the session, the terms gate and the usage meter. These routes are the
-/// commercial surface's front door (design 13, M6); the rules they call live in
-/// <see cref="AccountService"/> so the tests exercise the same code the routes do.
+/// Registration, sign-in, the session, the terms gate, the usage meter and the account's plan. These
+/// routes are the commercial surface's front door (design 13); the rules they call live in
+/// <see cref="AccountService"/> and <see cref="PlanService"/> so the tests exercise the same code the
+/// routes do.
 /// </summary>
 internal static class AccountRoutes
 {
@@ -35,6 +38,7 @@ internal static class AccountRoutes
         account.MapGet("/usage", UsageAsync);
         account.MapGet("/terms", TermsAsync);
         account.MapPost("/terms", AcceptTermsAsync);
+        account.MapGet("/subscription", SubscriptionAsync);
 
         return app;
     }
@@ -71,17 +75,24 @@ internal static class AccountRoutes
 
         return signUp.Outcome switch
         {
-            SignUpOutcome.TermsNotAccepted => Results.Json(
-                new
+            SignUpOutcome.TermsNotAccepted => Problems.Of(
+                http,
+                StatusCodes.Status400BadRequest,
+                ErrorCodes.TermsNotAccepted,
+                signUp.Message,
+                new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    message = signUp.Message,
-                    documents = signUp.Unaccepted.Select(document => new TermsDocumentDto(document.Name, document.Version, document.Url)).ToArray(),
-                },
-                statusCode: StatusCodes.Status400BadRequest),
-            SignUpOutcome.EmailTaken => Results.Json(
-                new { message = signUp.Message },
-                statusCode: StatusCodes.Status409Conflict),
-            _ => Results.Json(new { message = signUp.Message }, statusCode: StatusCodes.Status400BadRequest),
+                    ["documents"] = signUp.Unaccepted.Select(Document).ToArray(),
+                }),
+            SignUpOutcome.EmailTaken => Problems.Of(http, StatusCodes.Status409Conflict, ErrorCodes.EmailTaken, signUp.Message),
+            SignUpOutcome.InvalidEmail => Problems.Of(http, StatusCodes.Status400BadRequest, ErrorCodes.InvalidEmail, signUp.Message),
+            SignUpOutcome.WeakPassword => Problems.Of(
+                http,
+                StatusCodes.Status400BadRequest,
+                ErrorCodes.WeakPassword,
+                signUp.Message,
+                new Dictionary<string, object?>(StringComparer.Ordinal) { ["minimumLength"] = 12 }),
+            _ => Problems.Of(http, StatusCodes.Status400BadRequest, ErrorCodes.WeakPassword, signUp.Message),
         };
     }
 
@@ -106,28 +117,27 @@ internal static class AccountRoutes
                 return Results.Ok(AccountDto.From(account));
 
             case SignInOutcome.LockedOut:
-                http.Response.Headers.RetryAfter = ((int)Math.Ceiling(check.RetryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-
-                return Results.Json(
-                    new { message = "Too many failed attempts. This account is locked for a few minutes." },
-                    statusCode: StatusCodes.Status423Locked);
+                return Problems.Of(
+                    http,
+                    StatusCodes.Status423Locked,
+                    ErrorCodes.AccountLockedOut,
+                    "Too many failed attempts. This account is locked for a few minutes.",
+                    new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        ["retryAfterSeconds"] = (int)Math.Ceiling(check.RetryAfter.TotalSeconds),
+                    },
+                    check.RetryAfter);
 
             case SignInOutcome.EmailNotConfirmed:
-                return Results.Json(
-                    new { message = "Confirm your email address before signing in." },
-                    statusCode: StatusCodes.Status403Forbidden);
+                return Problems.Of(http, StatusCodes.Status403Forbidden, ErrorCodes.EmailNotConfirmed, "Confirm your email address before signing in.");
 
             case SignInOutcome.Suspended:
-                return Results.Json(
-                    new { message = "This account is suspended." },
-                    statusCode: StatusCodes.Status403Forbidden);
+                return Problems.Of(http, StatusCodes.Status403Forbidden, ErrorCodes.AccountSuspended, "This account is suspended.");
 
             default:
-                // One sentence for an unknown address and for a wrong password: the difference is
-                // an oracle that tells an attacker which addresses have accounts.
-                return Results.Json(
-                    new { message = "That email and password do not match an account." },
-                    statusCode: StatusCodes.Status401Unauthorized);
+                // One answer for an unknown address and for a wrong password: the difference is an
+                // oracle that tells an attacker which addresses have accounts.
+                return Problems.Of(http, StatusCodes.Status401Unauthorized, ErrorCodes.CredentialsInvalid, "That email and password do not match an account.");
         }
     }
 
@@ -142,14 +152,17 @@ internal static class AccountRoutes
         HttpContext http,
         CallerAccessor callers,
         AccountService accounts,
+        PlanService plans,
+        PlanCatalogSettings settings,
         QuotaService quotas,
         CancellationToken ct)
     {
         var account = await callers.RequireAsync(http, ct).ConfigureAwait(false);
         var usage = await quotas.UsageAsync(account, ct).ConfigureAwait(false);
         var terms = await accounts.TermsStatusAsync(account, ct).ConfigureAwait(false);
+        var subscription = await SubscriptionDtoAsync(http, plans, settings, account.Id, usage, ct).ConfigureAwait(false);
 
-        return Results.Ok(new AccountSummaryDto(AccountDto.From(account), QuotaDto.From(usage), TermsStateDto.From(terms)));
+        return Results.Ok(new AccountSummaryDto(AccountDto.From(account), QuotaDto.From(usage), TermsStateDto.From(terms), subscription));
     }
 
     private static async Task<IResult> UsageAsync(
@@ -176,6 +189,42 @@ internal static class AccountRoutes
         return Results.Ok(TermsStateDto.From(terms));
     }
 
+    /// <summary>
+    /// The account's plan, in the language the request asks for: the plan's own name and description
+    /// come from the catalogue, never from a sentence this API wrote.
+    /// </summary>
+    private static async Task<IResult> SubscriptionAsync(
+        HttpContext http,
+        CallerAccessor callers,
+        PlanService plans,
+        PlanCatalogSettings settings,
+        QuotaService quotas,
+        CancellationToken ct)
+    {
+        var account = await callers.RequireAsync(http, ct).ConfigureAwait(false);
+        var usage = await quotas.UsageAsync(account, ct).ConfigureAwait(false);
+        var subscription = await SubscriptionDtoAsync(http, plans, settings, account.Id, usage, ct).ConfigureAwait(false);
+
+        return Results.Ok(subscription);
+    }
+
+    private static async Task<AccountSubscriptionDto> SubscriptionDtoAsync(
+        HttpContext http,
+        PlanService plans,
+        PlanCatalogSettings settings,
+        Guid accountId,
+        UsageReport usage,
+        CancellationToken ct)
+    {
+        var language = Languages.Resolve(http, settings);
+        var view = await plans.SubscriptionForAsync(accountId, ct).ConfigureAwait(false);
+
+        return new AccountSubscriptionDto(
+            PlanDto.From(view.Plan, language, settings),
+            SubscriptionDto.From(view),
+            QuotaDto.From(usage));
+    }
+
     private static async Task<IResult> AcceptTermsAsync(
         AcceptTermsRequestDto request,
         HttpContext http,
@@ -200,33 +249,43 @@ internal static class AccountRoutes
         return outcome switch
         {
             TermsAcceptanceOutcome.Accepted => Results.NoContent(),
-            TermsAcceptanceOutcome.UnknownDocument => Results.Json(
-                new { message = "There is no current document with that name." },
-                statusCode: StatusCodes.Status404NotFound),
-            _ => Results.Json(
-                new
+            TermsAcceptanceOutcome.UnknownDocument => Problems.Of(
+                http,
+                StatusCodes.Status404NotFound,
+                ErrorCodes.TermsUnknownDocument,
+                "There is no current document with that name.",
+                new Dictionary<string, object?>(StringComparer.Ordinal) { ["document"] = request.Document }),
+            _ => Problems.Of(
+                http,
+                StatusCodes.Status409Conflict,
+                ErrorCodes.TermsStaleVersion,
+                "That is not the current version of the document. Read the current one and accept that.",
+                new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    message = "That is not the current version of the document. Read the current one and accept that.",
-                    current = accounts.Terms.Current(request.Document ?? string.Empty) is { } document
-                        ? new TermsDocumentDto(document.Name, document.Version, document.Url)
+                    ["document"] = request.Document,
+                    ["version"] = request.Version,
+                    ["current"] = accounts.Terms.Current(request.Document ?? string.Empty) is { } document
+                        ? Document(document)
                         : null,
-                },
-                statusCode: StatusCodes.Status409Conflict),
+                }),
         };
     }
 
     private static async Task<IResult> ConfirmAsync(
         Guid account,
         string? token,
+        HttpContext http,
         AccountService accounts,
         CancellationToken ct)
     {
         var confirmed = await accounts.ConfirmEmailAsync(account, token ?? string.Empty, ct).ConfigureAwait(false);
 
         return confirmed
-            ? Results.Ok(new { message = "Your email address is confirmed." })
-            : Results.Json(
-                new { message = "That confirmation link is not valid. Request a new one and try again." },
-                statusCode: StatusCodes.Status400BadRequest);
+            ? Results.Ok(new { confirmed = true })
+            : Problems.Of(http, StatusCodes.Status400BadRequest, ErrorCodes.ConfirmationInvalid, "That confirmation link is not valid. Request a new one and try again.");
     }
+
+    /// <summary>A document as a value a client can render, which is the name, the version and the link.</summary>
+    private static object Document(TermsDocument document) =>
+        new { document = document.Name, version = document.Version, url = document.Url };
 }

@@ -181,8 +181,11 @@ jobs:
       - name: Smoke test the running product
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/ > /dev/null 2>&1; then break; fi
+          # Wait for the API through the proxy. Waiting on / instead is what broke the first run:
+          # nginx answers that itself, so the loop finished before the API had bound a port and the
+          # next call got a 502.
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/api/accounts/terms/current > /dev/null 2>&1; then break; fi
             sleep 2
           done
           echo "the landing page is served by nginx"

@@ -12,8 +12,11 @@ public sealed record SearchInput(
     bool? VideoOnly,
     IReadOnlyList<SourceId>? Sources);
 
-/// <summary>One rejection, named by the field it belongs to. Never a silent coercion (design 6, step 1).</summary>
-public sealed record ValidationFailure(string Field, string Message);
+/// <summary>
+/// One rejection, named by the field it belongs to and by a stable code. Never a silent coercion
+/// (design 6, step 1), and never a sentence a client would have to translate out of English.
+/// </summary>
+public sealed record ValidationFailure(string Field, string Code, string Message);
 
 /// <summary>Either a request or the reasons it was refused.</summary>
 public sealed record ValidationResult(SearchRequest? Request, IReadOnlyList<ValidationFailure> Failures)
@@ -46,7 +49,7 @@ public static class SearchRequestValidator
         }
         catch (ArgumentException error)
         {
-            failures.Add(new ValidationFailure("keyword", error.Message));
+            failures.Add(new ValidationFailure("keyword", "search.keyword.invalid", error.Message));
         }
 
         var country = ParseCountry(input.Country, failures);
@@ -56,12 +59,12 @@ public static class SearchRequestValidator
 
         if (input.To is not null && input.To.Value > today)
         {
-            failures.Add(new ValidationFailure("to", "The end of the range cannot be in the future."));
+            failures.Add(new ValidationFailure("to", "search.to.future", "The end of the range cannot be in the future."));
         }
 
         if (from > to)
         {
-            failures.Add(new ValidationFailure("from", "The start of the range cannot be after its end."));
+            failures.Add(new ValidationFailure("from", "search.from.after_to", "The start of the range cannot be after its end."));
         }
 
         var results = input.ResultsPerSource ?? DefaultResultsPerSource;
@@ -69,6 +72,7 @@ public static class SearchRequestValidator
         {
             failures.Add(new ValidationFailure(
                 "resultsPerSource",
+                "search.results_per_source.range",
                 $"Results per source must be between {MinimumResultsPerSource} and {MaximumResultsPerSource}."));
         }
 
@@ -96,7 +100,7 @@ public static class SearchRequestValidator
     {
         if (string.IsNullOrWhiteSpace(country))
         {
-            failures.Add(new ValidationFailure("country", "A country is required."));
+            failures.Add(new ValidationFailure("country", "search.country.required", "A country is required."));
             return null;
         }
 
@@ -105,7 +109,7 @@ public static class SearchRequestValidator
             return parsed;
         }
 
-        failures.Add(new ValidationFailure("country", $"'{country}' is not a country this product searches."));
+        failures.Add(new ValidationFailure("country", "search.country.unknown", $"'{country}' is not a country this product searches."));
         return null;
     }
 }

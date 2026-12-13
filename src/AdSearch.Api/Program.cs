@@ -1,7 +1,9 @@
 using System.Text.Json.Serialization;
 using AdSearch.Api;
 using AdSearch.Api.Accounts;
+using AdSearch.Application;
 using AdSearch.Application.Accounts;
+using AdSearch.Application.Billing;
 using AdSearch.Application.Search;
 using AdSearch.Domain;
 using AdSearch.Infrastructure;
@@ -67,20 +69,30 @@ builder.Services.AddSingleton(accountOptions.ToSettings());
 builder.Services.AddSingleton(new TermsPolicy(accountOptions.ToDocuments()));
 builder.Services.AddSingleton(new IpHasher(accountOptions));
 
+// The plan catalogue (design 13, the paid model): which languages a plan must be readable in, and
+// the free plan a fresh database is seeded with. The numbers here are read once, when the free plan
+// is created; after that the plan row is what the quota gate enforces.
+var planOptions = builder.Configuration.GetSection(PlanOptions.SectionName).Get<PlanOptions>()
+    ?? new PlanOptions();
+
+planOptions.Validate();
+builder.Services.AddSingleton(planOptions);
+builder.Services.AddSingleton(planOptions.ToSettings());
+builder.Services.AddSingleton(planOptions.ToSeed());
+
+// The two quota rules that are the product's rather than a plan's: the in-flight caps and the ramp.
+builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<SearchOptions>>().Value.Quota);
+
 // One limiter for the process: the in-flight slots are the requests it is holding.
 builder.Services.AddSingleton<ConcurrencyLimiter>();
 builder.Services.AddScoped<CallerAccessor>();
 builder.Services.AddScoped<AccountService>();
-builder.Services.AddScoped<QuotaService>(services =>
-{
-    var search = services.GetRequiredService<IOptions<SearchOptions>>().Value;
-
-    return new QuotaService(
-        search.Quota,
-        services.GetRequiredService<IUsageLedger>(),
-        services.GetRequiredService<ConcurrencyLimiter>(),
-        services.GetRequiredService<TimeProvider>());
-});
+builder.Services.AddScoped<QuotaService>(services => new QuotaService(
+    services.GetRequiredService<QuotaOptions>(),
+    services.GetRequiredService<IPlanResolver>(),
+    services.GetRequiredService<IUsageLedger>(),
+    services.GetRequiredService<ConcurrencyLimiter>(),
+    services.GetRequiredService<TimeProvider>()));
 
 // Accounts, terms and usage counters live in Postgres. The connection string is configuration and
 // a secret: it comes from the environment in every deployment, never from the repository.
@@ -306,25 +318,14 @@ app.MapPost("/api/search", async (
 
     if (!validation.IsValid || validation.Request is null)
     {
-        return Results.ValidationProblem(
-            validation.Failures.ToDictionary(failure => failure.Field, failure => new[] { failure.Message }, StringComparer.Ordinal));
+        return Problems.Validation(http, validation.Failures);
     }
 
     var decision = await quota.TryBeginSearchAsync(account, ct).ConfigureAwait(false);
 
     if (!decision.Allowed)
     {
-        http.Response.Headers.RetryAfter = ((int)Math.Ceiling(decision.RetryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        return Results.Json(
-            new
-            {
-                limit = decision.Limit?.ToString(),
-                cap = decision.Cap,
-                retryAfterSeconds = (int)Math.Ceiling(decision.RetryAfter.TotalSeconds),
-                message = QuotaRefusal.Describe(decision),
-            },
-            statusCode: StatusCodes.Status429TooManyRequests);
+        return Problems.Quota(http, decision);
     }
 
     try
@@ -359,16 +360,7 @@ app.MapPost("/api/downloads", async (
 
     if (!reservation.Allowed)
     {
-        http.Response.Headers.RetryAfter = ((int)Math.Ceiling(reservation.RetryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        return Results.Json(
-            new
-            {
-                limit = reservation.Limit?.ToString(),
-                cap = reservation.Cap,
-                message = QuotaRefusal.Describe(reservation),
-            },
-            statusCode: StatusCodes.Status429TooManyRequests);
+        return Problems.Quota(http, reservation);
     }
 
     var start = await downloads
@@ -379,7 +371,16 @@ app.MapPost("/api/downloads", async (
     {
         await quota.RefundDownloadsAsync(account, 1, ct).ConfigureAwait(false);
 
-        return Results.Json(new DownloadRefusedDto(request.Source.ToString(), start.Refusal ?? "This ad cannot be downloaded."), statusCode: StatusCodes.Status409Conflict);
+        return Problems.Of(
+            http,
+            StatusCodes.Status409Conflict,
+            ErrorCodes.DownloadNotAvailable,
+            start.Refusal ?? "This ad cannot be downloaded.",
+            new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["source"] = request.Source.ToString(),
+                ["internalKey"] = request.InternalKey,
+            });
     }
 
     return Results.Accepted(
@@ -408,14 +409,17 @@ app.MapGet("/api/downloads/{jobId:guid}/{token}", async (
     if (job is null)
     {
         // A job id alone, or another user's token, gets a 404 on every route (criterion 7).
-        return Results.NotFound();
+        return Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.DownloadNotFound, "No download has that id and token.");
     }
 
     if (job.State is JobState.WaitingForCapacity)
     {
-        return Results.Json(
-            new { message = "The download capacity is full. Try again in a minute." },
-            statusCode: StatusCodes.Status429TooManyRequests);
+        return Problems.Of(
+            http,
+            StatusCodes.Status429TooManyRequests,
+            ErrorCodes.DownloadCapacityFull,
+            "The download capacity is full. Try again in a minute.",
+            retryAfter: TimeSpan.FromSeconds(60));
     }
 
     if (files.Exists(job.TempPath))
@@ -433,15 +437,11 @@ app.MapGet("/api/downloads/{jobId:guid}/{token}", async (
 
     // The transfer holds one of the two download slots, so a third concurrent read is refused
     // rather than queued behind the user's own work.
-    var slot = quota.TryBeginDownloadTransfer(account);
+    var slot = await quota.TryBeginDownloadTransferAsync(account, ct).ConfigureAwait(false);
 
     if (!slot.Allowed)
     {
-        http.Response.Headers.RetryAfter = ((int)Math.Ceiling(slot.RetryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        return Results.Json(
-            new { limit = slot.Limit?.ToString(), cap = slot.Cap, message = QuotaRefusal.Describe(slot) },
-            statusCode: StatusCodes.Status429TooManyRequests);
+        return Problems.Quota(http, slot);
     }
 
     // Nothing on disk yet: the caller's read is the transfer (design 8.3). The response is chunked
@@ -483,7 +483,7 @@ app.MapGet("/api/downloads/{jobId:guid}/{token}/status", async (
     var job = jobs.Find(jobId, token, account.Id.ToString("D"));
 
     return job is null
-        ? Results.NotFound()
+        ? Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.DownloadNotFound, "No download has that id and token.")
         : Results.Ok(new DownloadStatusDto(job.State.ToString(), job.BytesWritten, job.BytesExpected, job.LastFault));
 }).RequireAuthorization(AccountPolicies.Member);
 
@@ -494,7 +494,7 @@ app.MapGet("/api/thumb", async (string u, ThumbnailProxy proxy, HttpContext http
 
     if (image is null)
     {
-        return Results.NotFound();
+        return Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.ThumbnailNotFound, "That image is not available.");
     }
 
     http.Response.Headers.CacheControl = "private, max-age=600";
@@ -511,7 +511,9 @@ app.MapDelete("/api/downloads/{jobId:guid}", async (
 {
     var account = await callers.RequireAsync(http, ct).ConfigureAwait(false);
 
-    return downloads.Cancel(jobId, account.Id.ToString("D")) ? Results.NoContent() : Results.NotFound();
+    return downloads.Cancel(jobId, account.Id.ToString("D"))
+        ? Results.NoContent()
+        : Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.DownloadNotFound, "No download has that id.");
 }).RequireAuthorization(AccountPolicies.Member);
 
 app.MapBatchRoutes();

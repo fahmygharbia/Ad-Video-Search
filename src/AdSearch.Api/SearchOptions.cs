@@ -16,17 +16,8 @@ public sealed class SearchOptions
     [Range(1, 86_400)]
     public int SearchTtlSeconds { get; set; } = 600;
 
-    [Range(1, 10_000)]
-    public int SearchesPerHour { get; set; } = 20;
-
-    [Range(1, 10_000)]
-    public int SearchesPerDay { get; set; } = 40;
-
     [Range(1, 100)]
     public int ConcurrentSearches { get; set; } = 1;
-
-    [Range(1, 10_000)]
-    public int DownloadsPerDay { get; set; } = 30;
 
     [Range(1, 100)]
     public int ConcurrentDownloads { get; set; } = 2;
@@ -39,11 +30,12 @@ public sealed class SearchOptions
 
     public TimeSpan CacheTtl => TimeSpan.FromSeconds(SearchTtlSeconds);
 
+    /// <summary>
+    /// The quota rules this section still owns. The counters a plan grants are not here: they are the
+    /// plan's, defined by an administrator at runtime (see <see cref="PlanOptions"/>).
+    /// </summary>
     public Application.Accounts.QuotaOptions Quota => new(
-        SearchesPerHour,
-        SearchesPerDay,
         ConcurrentSearches,
-        DownloadsPerDay,
         ConcurrentDownloads,
         NewAccountRampDays);
 }

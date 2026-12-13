@@ -53,9 +53,10 @@ is; a Meta search returns the source's own "unavailable" state until the host is
 | Search screen | Angular 20 at `/app`: the cards, the ten filters, multi-select, the download queue and the per-source states. |
 | Batch download | Three or more ads become one queue and one zip, streamed entry by entry, with pause, resume, cancel and a per-entry retry unit. |
 | Accounts | Registration, sign-in, sign-out, ASP.NET Core Identity password hashing, lockout after five wrong passwords, administrator suspend. |
-| Quotas | Server-enforced: 20 searches an hour, 40 a day, 30 downloads a day, one search and two downloads at a time. A refusal is a 429 with a sentence, not an empty result. |
+| Quotas | Server-enforced, from the account's plan: the free plan gives 20 searches an hour, 40 a day, 30 downloads a day, one search and two downloads at a time. A refusal is a 429 with a sentence, not an empty result. |
 | Terms | Acceptance recorded with the document version and a timestamp. A version change puts every account back through the gate. |
-| Tests | 296: 295 .NET (55 against a real Postgres, 4 opt-in live smoke tests) and 1 example in the screen. |
+| Plans and subscriptions | A plan is a row an administrator writes at runtime, with its limits and its translations. An account is on exactly one subscription, and the quota gate reads its caps from that plan. `Plans:Free` seeds the first plan once; after that the database row is the truth. |
+| Tests | 312: 311 .NET (66 against a real Postgres, 4 opt-in live smoke tests) and 1 example in the screen. |
 
 ## Not here yet
 
@@ -63,6 +64,8 @@ is; a Meta search returns the source's own "unavailable" state until the host is
   one example test that proves it runs. It is there so the structure is sound and obvious, not to
   suggest the screen is covered.
 - Meta in Docker, as described above: the browser host is not part of the compose stack.
+- **No screen for plans or the administrator surface, and no payment provider.** The plan domain,
+  its API and its tests are here; buying does not exist, and nothing renders a plan to a visitor.
 - No shared cache and no download buckets (the design's politeness milestone), no status page and no
   source health history (M7).
 - The terms documents point at `example.invalid`. The name, version and URL are configuration, so
@@ -122,9 +125,9 @@ the local ones. The settings that change behaviour:
 | `Accounts:CookieDays` | Session cookie lifetime, 30 days by default. |
 | `Accounts:RequireConfirmedEmail` | Implemented and off, because no mail transport ships here. |
 | `Accounts:Terms` | The published documents, their versions and their links. |
-| `Search:SearchesPerHour`, `Search:SearchesPerDay`, `Search:DownloadsPerDay` | The per-user counters. |
-| `Search:ConcurrentSearches`, `Search:ConcurrentDownloads` | The per-user in-flight caps. |
-| `Search:NewAccountRampDays` | How long a new account runs at half the counters. |
+| `Plans:Free`, `Plans:FreePlanCode`, `Plans:SupportedLanguages` | The free plan seeded once at startup, the code it takes, and the languages a plan can be described in. The counters are on that plan now, not in settings: after the first start the database row is the truth, so changing these numbers is an administrator's edit rather than a deploy. |
+| `Search:ConcurrentSearches`, `Search:ConcurrentDownloads` | The per-user in-flight caps, which are the same for every plan. |
+| `Search:NewAccountRampDays` | How long a new account runs at half its plan's counters. |
 | `Relay:TempRoot`, `Relay:MaxAgeMinutes`, `Relay:GlobalMaxBytes` | Where a download waits, for how long, and the ceiling across all users. |
 | `Sources:Meta:BrowserHostBaseAddress` | Where the API finds the browser host. |
 
@@ -165,6 +168,162 @@ cd web && npm ci && npm run build && npm run test:ci
 ```
 
 The test runner is Microsoft.Testing.Platform, opted into through `global.json`.
+
+## M7: plans, subscriptions and the administrator surface
+
+The product is going to be sold, so the paid model is in the code before anything is charged. A
+plan is a row an administrator writes at runtime; an account is on exactly one subscription; and
+what the quota gate enforces comes from the plan that subscription names rather than from a setting.
+No payment provider is integrated and no paid dependency was added: what exists is the seam one
+would plug into.
+
+### The plan catalogue
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/admin/plans` | Every plan, active and inactive, with every translation. |
+| `POST /api/admin/plans` | Creates one. A code already in use is a 409, not a second row. |
+| `GET /api/admin/plans/{id}` | One plan. |
+| `PUT /api/admin/plans/{id}` | Edits one. A member the request leaves out keeps its current value. |
+| `GET /api/admin/plans/{id}/events` | What changed, by whom, when, and which fields moved. |
+
+A plan carries a code, a price, a currency, an interval (`Month` or `Year`), the three counters it
+grants, an ordering, an active flag, and a name and description **per language**. The product ships
+in Arabic, English and Spanish, so the text a buyer reads is a row per language rather than a column
+that would have to be migrated to add a fourth.
+
+The **code** is the stable machine key: lowercase letters, digits and hyphens, unique, and immutable
+once the plan exists. A display name may change; a code a client holds may not.
+
+The three counters are **searches per hour, searches per day and downloads per day**. Concurrency is
+not a plan's to sell: one search and two downloads in flight is the rule that protects the sources
+from one user's burst, and it is the same for every plan.
+
+### Subscriptions
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/accounts/subscription` | The account's plan in its own language, its subscription, and the limits in force. |
+| `POST /api/admin/accounts/{id}/plan` | Puts an account on a plan, with the period it covers. |
+| `POST /api/admin/accounts/{id}/plan/cancel` | Ends it now. |
+| `GET /api/admin/accounts/{id}` | That account's subscription and every fact behind it. |
+| `GET /api/admin/accounts/overview` | Every account with its plan, its status and what it has used. |
+
+An account has **one** subscription, enforced by a unique index rather than by a rule the application
+hopes it kept. It names the plan, its status (`Active`, `Lapsed`, `Cancelled`), the period it covers
+and, once a provider exists, that provider's reference. A free plan's period has no end.
+
+**What happens when a subscription lapses** is one rule in one place (`EffectivePlanRule`): the
+account falls back to the free plan and keeps working at the free limits. It is not locked out, and
+it is not left with no allowance. A cancelled subscription, one whose period has not started, and an
+account with no subscription at all resolve the same way, and the reason travels with the answer so
+a screen can say which it was. A lapse is recorded as a fact the first time a read observes it,
+rather than recomputed on every request.
+
+### Every change is a fact
+
+`subscription_events` is append-only: the account, what changed (`PlanAssigned`, `PlanChanged`,
+`Renewed`, `Lapsed`, `Cancelled`), from which plan to which, who did it, from where (`Admin`,
+`System`, `PaymentProvider`), when, and any note or external reference. `plan_events` records the
+catalogue the same way, with the fields that moved.
+
+`ISubscriptionChangeSink` is the seam a payment provider plugs into. A provider's report becomes the
+same kind of fact as an administrator's, written by the same code, so adding one later is a new
+caller rather than a new history. Nothing calls it yet; a test drives it to prove the ledger stays
+one ledger.
+
+### The error contract
+
+Every refusal and every error is an RFC 7807 problem document with the same shape, produced in one
+place (`Problems`) rather than built per endpoint:
+
+```json
+{
+  "type": "https://adsearch.invalid/problems/quota.searches_per_hour",
+  "title": "Allowance used up",
+  "status": 429,
+  "detail": "You have used all 2 searches for this hour. The next one unlocks in 43 minutes.",
+  "code": "quota.searches_per_hour",
+  "values": { "limit": "SearchesPerHour", "cap": 2, "retryAfterSeconds": 2580, "window": "hour" },
+  "traceId": "00-..."
+}
+```
+
+`code` and `values` are the contract: the client builds the sentence in the reader's language from
+them. `detail` is an English explanation for logs and curl and is **not** meant to be rendered.
+`title` is the short category of the code. Every code is a constant in `ErrorCodes`, so a key is
+never assembled by joining strings at the call site.
+
+The codes, by area:
+
+| Area | Codes |
+| --- | --- |
+| Session | `auth.not_signed_in`, `account.suspended`, `account.forbidden` |
+| Registration and sign-in | `account.credentials_invalid`, `account.locked_out`, `account.email_not_confirmed`, `account.email_taken`, `account.weak_password`, `account.invalid_email`, `account.self_suspension`, `account.not_found`, `confirmation.invalid` |
+| Terms | `terms.acceptance_required`, `terms.not_accepted`, `terms.unknown_document`, `terms.stale_version` |
+| Search validation | `search.invalid`, with a per-field code in `values.fields` (`search.keyword.invalid`, `search.country.required`, `search.country.unknown`, `search.to.future`, `search.from.after_to`, `search.results_per_source.range`) |
+| Allowance | `quota.searches_per_hour`, `quota.searches_per_day`, `quota.downloads_per_day`, `quota.concurrent_searches`, `quota.concurrent_downloads` |
+| Downloads and batches | `download.not_available`, `download.capacity_full`, `download.not_found`, `batch.not_found`, `batch.empty`, `batch.too_many_items`, `batch.not_pausable`, `batch.not_resumable`, `batch.nothing_to_stream`, `batch.already_downloading`, `thumbnail.not_found` |
+| Plans and subscriptions | `plan.not_found`, `plan.code_taken`, `plan.invalid`, `plan.code_immutable`, `plan.free_plan_required`, `plan.free_plan_price`, `subscription.plan_inactive`, `subscription.invalid_period`, `subscription.not_found` |
+
+`values` carries what a message needs rather than what the server happened to have: a quota refusal
+names the limit, the cap, the seconds until it renews and, for a batch, how many were asked for and
+how many are left; a terms refusal names the documents still owed with their versions and links; a
+plan refusal names the field and the reason.
+
+### Defaults chosen where the design did not decide
+
+1. **The counters moved out of configuration and into the plan.** `Search:SearchesPerHour`,
+   `SearchesPerDay` and `DownloadsPerDay` are gone. `Plans:Free` seeds the free plan once, on a
+   database that has none, with the numbers this product shipped with; after that the row is the
+   truth, so changing the setting changes nothing an account is held to. A database from before
+   plans is backfilled at startup: every account without a subscription gets the free one, which is
+   exactly where it already was.
+2. **The ramp applies to the free plan only.** The design halves the counters for a new account's
+   first week. Halving what a paid plan grants would be charging for less than the plan says, and a
+   paid subscription is itself evidence that someone is not an anonymous bulk client.
+3. **A plan's code is immutable.** It is the key a client may hold, so renaming is a new plan.
+4. **The free plan cannot be deactivated or priced.** It is the fallback every account without a
+   paid plan resolves to; switching it off would leave those accounts with no allowance at all. Its
+   counters can still be edited, and the edit reaches the gate on the next request.
+5. **Deactivating a plan does not evict its subscribers.** It stops new assignments; an account
+   already on it keeps it until its period ends.
+6. **A paid plan assigned without an end gets one interval.** A period is never open-ended.
+7. **Cancelling ends the period now** rather than at the end of the month: the account keeps working
+   on the free plan from that moment.
+8. **Nothing is cached.** The plan in force is read on every quota check, which is what makes an
+   administrator's edit take effect on the account's next request rather than after a restart.
+9. **Translations are replaced whole on an edit**, so a language an administrator removed
+   disappears instead of lingering as text nobody asked for. A plan that is missing a supported
+   language reports it in `missingLanguages` rather than showing a blank name.
+10. **The admin list is two routes.** `GET /api/admin/accounts` keeps its original shape (the
+    accounts and their status); `GET /api/admin/accounts/overview` adds the plan and the usage, so
+    nothing that already read the first one had to change.
+
+### What this milestone does not do
+
+- **No payment provider.** No checkout, no webhook, no invoice, no proration, no refunds. The seam
+  is the sink above and the `PaymentProvider` source in the ledger.
+- **No screen.** The Angular app does not have an admin page or a plan page yet; the API is complete
+  and every route it needs exists.
+- **No proration or scheduling.** A plan change is immediate and whole.
+- **No per-plan source access.** Every plan reaches every source; only the counters differ.
+
+### Running the plan tests
+
+The plan tests are integration tests and need Postgres, like the rest of the account suite. Each
+test factory gets its own database, copied from one migrated template, because a factory seeds the
+free plan from its own configuration:
+
+```bash
+ADSEARCH_TEST_DB="Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only" \
+  dotnet test tests/AdSearch.Tests.Integration
+```
+
+`PlanAdminTests` is the one that matters: it defines a plan as an administrator, puts an account on
+it, and asserts that the gate refuses at the plan's number; edits the plan and asserts the gate
+follows; lets a period run out and asserts the fallback; and checks that a member is refused every
+admin route.
 
 ## M5: batch download, the streamed zip, and pause/resume
 
@@ -344,18 +503,6 @@ cd web && npm install && npm start        # port 4200, /api proxied to 5210
 
 `web/proxy.conf.json` points the dev server at port 5210. The first `npm install` is the only step
 that needs the network; after that `npm start` and `npm run build` are offline.
-
-
-Three tests need the network and two of them also a browser; all three are opt-in (see "Running it"
-in the M2 section):
-
-```bash
-ADSEARCH_LIVE_SMOKE=1 dotnet test tests/AdSearch.Tests.Sources --filter-method "*One_real_search*"
-```
-
-Everything else runs against responses captured from the live endpoint on 13 December 2026,
-committed under `fixtures/google/transparency-center/EG/` with `capture.json` recording what
-each one is.
 
 ## M2: the Meta source and the browser host
 
@@ -645,6 +792,11 @@ back through the gate on their next request instead of silently keeping the old 
 
 A new account gets half of the three counters for its first seven days
 (`Search:NewAccountRampDays`); concurrency is already the floor and is not halved.
+
+**M7 moved these numbers out of configuration.** The table above is the free plan's numbers:
+`Plans:Free` seeds that plan once at startup, and from then on the plan row is what the gate reads.
+`Search:NewAccountRampDays` stays a setting, because the ramp is about a new account rather than
+about a plan.
 
 Enforcement points, in the order a request meets them:
 

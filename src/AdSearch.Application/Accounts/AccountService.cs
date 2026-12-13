@@ -1,3 +1,4 @@
+using AdSearch.Application.Billing;
 using AdSearch.Domain;
 
 namespace AdSearch.Application.Accounts;
@@ -72,6 +73,7 @@ public sealed class AccountService
     private readonly TermsPolicy _policy;
     private readonly AccountSettings _settings;
     private readonly IAccountMailer _mailer;
+    private readonly IAccountPlanStarter _plans;
     private readonly TimeProvider _clock;
 
     public AccountService(
@@ -80,6 +82,7 @@ public sealed class AccountService
         TermsPolicy policy,
         AccountSettings settings,
         IAccountMailer mailer,
+        IAccountPlanStarter plans,
         TimeProvider clock)
     {
         _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
@@ -87,6 +90,7 @@ public sealed class AccountService
         _policy = policy ?? throw new ArgumentNullException(nameof(policy));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _mailer = mailer ?? throw new ArgumentNullException(nameof(mailer));
+        _plans = plans ?? throw new ArgumentNullException(nameof(plans));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
@@ -142,6 +146,10 @@ public sealed class AccountService
         {
             await _terms.RecordAsync(created.Account.Id, document, ipHash, now, ct).ConfigureAwait(false);
         }
+
+        // Every account is on a plan from the moment it exists, so the quota gate never has to
+        // answer "no plan" and a new account starts on the free one.
+        await _plans.StartFreeAsync(created.Account.Id, now, ct).ConfigureAwait(false);
 
         if (_settings.RequireConfirmedEmail)
         {
@@ -228,6 +236,9 @@ public sealed class AccountService
     }
 
     public Task<IReadOnlyList<AccountRecord>> ListAsync(int limit, CancellationToken ct) => _accounts.ListAsync(limit, ct);
+
+    /// <summary>One account by id, which the admin surface reads before it acts on one.</summary>
+    public Task<AccountRecord?> FindAsync(Guid id, CancellationToken ct) => _accounts.FindAsync(id, ct);
 
     /// <summary>Sends (or re-sends) the confirmation link for an account.</summary>
     public async Task SendConfirmationAsync(AccountRecord account, CancellationToken ct)

@@ -1,3 +1,4 @@
+using AdSearch.Application;
 using AdSearch.Application.Accounts;
 using AdSearch.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -84,9 +85,10 @@ internal sealed class TermsAcceptedHandler : AuthorizationHandler<TermsAcceptedR
 }
 
 /// <summary>
-/// The sentence that goes with a refusal. A 401 with an empty body tells a user nothing; every
-/// refusal here says what is missing and what to do, which is the same promise the quota refusals
-/// make.
+/// The refusal that goes with a failed policy, as the same problem document every other refusal in
+/// this API uses: a stable code, the values a message needs, and an English detail for developers.
+/// A 401 with an empty body tells a user nothing; a 401 with a code tells the screen what to say in
+/// the reader's own language.
 /// </summary>
 internal sealed class AccountAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
@@ -105,7 +107,10 @@ internal sealed class AccountAuthorizationResultHandler : IAuthorizationMiddlewa
 
         if (http.User.Identity?.IsAuthenticated != true)
         {
-            await WriteAsync(http, StatusCodes.Status401Unauthorized, "Sign in to continue.", null).ConfigureAwait(false);
+            await Problems
+                .Of(http, StatusCodes.Status401Unauthorized, ErrorCodes.NotSignedIn, "Sign in to continue.")
+                .ExecuteAsync(http)
+                .ConfigureAwait(false);
 
             return;
         }
@@ -116,11 +121,19 @@ internal sealed class AccountAuthorizationResultHandler : IAuthorizationMiddlewa
         {
             var owed = await UnacceptedAsync(http).ConfigureAwait(false);
 
-            await WriteAsync(
-                http,
-                StatusCodes.Status403Forbidden,
-                "Accept the current terms to continue.",
-                owed.Select(document => new { name = document.Name, version = document.Version, url = document.Url }).ToArray())
+            await Problems
+                .Of(
+                    http,
+                    StatusCodes.Status403Forbidden,
+                    ErrorCodes.TermsAcceptanceRequired,
+                    "Accept the current terms to continue.",
+                    new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        ["documents"] = owed
+                            .Select(document => new { document = document.Name, version = document.Version, url = document.Url })
+                            .ToArray(),
+                    })
+                .ExecuteAsync(http)
                 .ConfigureAwait(false);
 
             return;
@@ -128,17 +141,22 @@ internal sealed class AccountAuthorizationResultHandler : IAuthorizationMiddlewa
 
         if (failed.OfType<ActiveAccountRequirement>().Any())
         {
-            await WriteAsync(
-                http,
-                StatusCodes.Status403Forbidden,
-                "This account is suspended. Contact the address on the terms page if you think that is a mistake.",
-                null)
+            await Problems
+                .Of(
+                    http,
+                    StatusCodes.Status403Forbidden,
+                    ErrorCodes.AccountSuspended,
+                    "This account is suspended. Contact the address on the terms page if you think that is a mistake.")
+                .ExecuteAsync(http)
                 .ConfigureAwait(false);
 
             return;
         }
 
-        await WriteAsync(http, StatusCodes.Status403Forbidden, "You do not have access to this.", null).ConfigureAwait(false);
+        await Problems
+            .Of(http, StatusCodes.Status403Forbidden, ErrorCodes.AccountForbidden, "You do not have access to this.")
+            .ExecuteAsync(http)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -161,14 +179,5 @@ internal sealed class AccountAuthorizationResultHandler : IAuthorizationMiddlewa
         var accepted = await register.AcceptedAsync(account.Id, http.RequestAborted).ConfigureAwait(false);
 
         return terms.Unaccepted(accepted);
-    }
-
-    private static async Task WriteAsync(HttpContext http, int statusCode, string message, object? documents)
-    {
-        http.Response.StatusCode = statusCode;
-
-        await http.Response
-            .WriteAsJsonAsync(new { message, documents }, http.RequestAborted)
-            .ConfigureAwait(false);
     }
 }

@@ -1,4 +1,5 @@
 using AdSearch.Application.Accounts;
+using AdSearch.Application.Billing;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +50,15 @@ public static class AccountsServiceCollectionExtensions
         services.AddScoped<IUsageLedger, EfUsageLedger>();
         services.AddScoped<ITermsRegister, EfTermsRegister>();
         services.AddSingleton<IAccountMailer, LoggingAccountMailer>();
+
+        // The plan catalogue and the subscriptions built on it. The resolver is the only thing the
+        // quota gate asks, so a plan change reaches enforcement without touching the gate.
+        services.AddScoped<IPlanStore, EfPlanStore>();
+        services.AddScoped<ISubscriptionStore, EfSubscriptionStore>();
+        services.AddScoped<IPlanResolver, PlanResolver>();
+        services.AddScoped<PlanService>();
+        services.AddScoped<ISubscriptionChangeSink>(provider => provider.GetRequiredService<PlanService>());
+        services.AddScoped<IAccountPlanStarter>(provider => provider.GetRequiredService<PlanService>());
 
         return services;
     }

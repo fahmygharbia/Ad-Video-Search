@@ -1,4 +1,5 @@
 using AdSearch.Api.Accounts;
+using AdSearch.Application;
 using AdSearch.Application.Accounts;
 using AdSearch.Domain;
 using AdSearch.Relay;
@@ -34,7 +35,9 @@ internal static class BatchRoutes
             var account = await callers.RequireAsync(http, ct).ConfigureAwait(false);
             var batch = batches.Find(batchId, account.Id.ToString("D"));
 
-            return batch is null ? Results.NotFound() : Results.Ok(BatchDto.From(batch, batches.MaxItems));
+            return batch is null
+                ? Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.BatchNotFound, "No batch has that id.")
+                : Results.Ok(BatchDto.From(batch, batches.MaxItems));
         }).RequireAuthorization(AccountPolicies.Member);
 
         app.MapPost("/api/batches/{batchId:guid}/pause", async (
@@ -49,15 +52,18 @@ internal static class BatchRoutes
 
             if (batch is null)
             {
-                return Results.NotFound();
+                return Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.BatchNotFound, "No batch has that id.");
             }
 
             // Pause keeps every file and every place (design 8.3): it is not a cancel.
             return batch.Pause()
                 ? Results.Ok(BatchDto.From(batch, batches.MaxItems))
-                : Results.Json(
-                    new { reason = $"A {batch.State} batch cannot be paused." },
-                    statusCode: StatusCodes.Status409Conflict);
+                : Problems.Of(
+                    http,
+                    StatusCodes.Status409Conflict,
+                    ErrorCodes.BatchNotPausable,
+                    $"A {batch.State} batch cannot be paused.",
+                    new Dictionary<string, object?>(StringComparer.Ordinal) { ["state"] = batch.State.ToString() });
         }).RequireAuthorization(AccountPolicies.Member);
 
         app.MapPost("/api/batches/{batchId:guid}/resume", async (
@@ -72,14 +78,17 @@ internal static class BatchRoutes
 
             if (batch is null)
             {
-                return Results.NotFound();
+                return Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.BatchNotFound, "No batch has that id.");
             }
 
             return batch.Resume()
                 ? Results.Ok(BatchDto.From(batch, batches.MaxItems))
-                : Results.Json(
-                    new { reason = $"A {batch.State} batch cannot be resumed." },
-                    statusCode: StatusCodes.Status409Conflict);
+                : Problems.Of(
+                    http,
+                    StatusCodes.Status409Conflict,
+                    ErrorCodes.BatchNotResumable,
+                    $"A {batch.State} batch cannot be resumed.",
+                    new Dictionary<string, object?>(StringComparer.Ordinal) { ["state"] = batch.State.ToString() });
         }).RequireAuthorization(AccountPolicies.Member);
 
         app.MapDelete("/api/batches/{batchId:guid}", async (
@@ -95,7 +104,7 @@ internal static class BatchRoutes
 
             if (batch is null || !batch.Cancel())
             {
-                return Results.NotFound();
+                return Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.BatchNotFound, "No batch has that id.");
             }
 
             // The items that never started cost nothing upstream, so their allowance goes back.
@@ -119,34 +128,35 @@ internal static class BatchRoutes
 
             if (batch is null)
             {
-                return Results.NotFound();
+                return Problems.Of(http, StatusCodes.Status404NotFound, ErrorCodes.BatchNotFound, "No batch has that id.");
             }
 
             if (batch.State is BatchState.Completed or BatchState.Cancelled or BatchState.Failed)
             {
-                return Results.Json(
-                    new { reason = $"This batch is {batch.State} and has nothing left to stream." },
-                    statusCode: StatusCodes.Status409Conflict);
+                return Problems.Of(
+                    http,
+                    StatusCodes.Status409Conflict,
+                    ErrorCodes.BatchNothingToStream,
+                    $"This batch is {batch.State} and has nothing left to stream.",
+                    new Dictionary<string, object?>(StringComparer.Ordinal) { ["state"] = batch.State.ToString() });
             }
 
             if (batch.IsRunning)
             {
-                return Results.Json(
-                    new { reason = "This batch is already downloading." },
-                    statusCode: StatusCodes.Status409Conflict);
+                return Problems.Of(
+                    http,
+                    StatusCodes.Status409Conflict,
+                    ErrorCodes.BatchAlreadyDownloading,
+                    "This batch is already downloading.");
             }
 
             // One archive is one download in flight, whatever it holds: the items are fetched one
             // at a time by the runner.
-            var slot = quota.TryBeginDownloadTransfer(account);
+            var slot = await quota.TryBeginDownloadTransferAsync(account, ct).ConfigureAwait(false);
 
             if (!slot.Allowed)
             {
-                http.Response.Headers.RetryAfter = ((int)Math.Ceiling(slot.RetryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-                return Results.Json(
-                    new { limit = slot.Limit?.ToString(), cap = slot.Cap, message = QuotaRefusal.Describe(slot) },
-                    statusCode: StatusCodes.Status429TooManyRequests);
+                return Problems.Quota(http, slot);
             }
 
             try
@@ -202,7 +212,18 @@ internal static class BatchRoutes
 
         if (batches.Validate(specs) is { } refusal)
         {
-            return Results.Json(new { reason = refusal }, statusCode: StatusCodes.Status409Conflict);
+            return specs.Length == 0
+                ? Problems.Of(http, StatusCodes.Status409Conflict, ErrorCodes.BatchEmpty, refusal)
+                : Problems.Of(
+                    http,
+                    StatusCodes.Status409Conflict,
+                    ErrorCodes.BatchTooManyItems,
+                    refusal,
+                    new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        ["requested"] = specs.Length,
+                        ["maxItems"] = batches.MaxItems,
+                    });
         }
 
         if (specs.Length > 0)
@@ -213,17 +234,7 @@ internal static class BatchRoutes
 
             if (!reservation.Allowed)
             {
-                http.Response.Headers.RetryAfter = ((int)Math.Ceiling(reservation.RetryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-                return Results.Json(
-                    new
-                    {
-                        limit = reservation.Limit?.ToString(),
-                        cap = reservation.Cap,
-                        remaining = reservation.Remaining,
-                        reason = QuotaRefusal.DescribeBatch(reservation, specs.Length),
-                    },
-                    statusCode: StatusCodes.Status429TooManyRequests);
+                return Problems.Quota(http, reservation, specs.Length);
             }
         }
 
@@ -233,7 +244,11 @@ internal static class BatchRoutes
         {
             await quota.RefundDownloadsAsync(account, specs.Length, ct).ConfigureAwait(false);
 
-            return Results.Json(new { reason = created.Refusal }, statusCode: StatusCodes.Status409Conflict);
+            return Problems.Of(
+                http,
+                StatusCodes.Status409Conflict,
+                ErrorCodes.BatchEmpty,
+                created.Refusal ?? "The batch was refused.");
         }
 
         var dto = BatchDto.From(created.Batch, batches.MaxItems);

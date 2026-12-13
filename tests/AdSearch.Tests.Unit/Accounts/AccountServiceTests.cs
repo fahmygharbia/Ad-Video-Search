@@ -15,6 +15,20 @@ public sealed class AccountServiceTests
     private static readonly TermsDocument Privacy = new("privacy-policy", "1.0", "https://example.invalid/privacy");
 
     [Fact]
+    public async Task Registering_puts_the_new_account_on_the_free_plan_in_the_same_step()
+    {
+        var plans = new RecordingPlanStarter();
+        var service = Build(new FakeAccountStore(), new FakeTermsRegister(), new RecordingMailer(), plans: plans);
+
+        var result = await service.RegisterAsync(Current("buyer@example.com"), ipHash: null, TestContext.Current.CancellationToken);
+
+        var started = Assert.Single(plans.Started);
+
+        Assert.Equal(result.Account!.Id, started.AccountId);
+        Assert.Equal(Now, started.Now);
+    }
+
+    [Fact]
     public async Task Registering_without_the_current_terms_creates_nothing()
     {
         var store = new FakeAccountStore();
@@ -172,13 +186,15 @@ public sealed class AccountServiceTests
         FakeTermsRegister terms,
         RecordingMailer mailer,
         bool requireConfirmedEmail = false,
-        IReadOnlyList<string>? administrators = null) =>
+        IReadOnlyList<string>? administrators = null,
+        RecordingPlanStarter? plans = null) =>
         new(
             store,
             terms,
             new TermsPolicy([Terms, Privacy]),
             new AccountSettings(administrators ?? [], requireConfirmedEmail, new Uri("http://localhost/")),
             mailer,
+            plans ?? new RecordingPlanStarter(),
             new TestClock(Now));
 
     private static SignUpRequest Current(string email) => new(

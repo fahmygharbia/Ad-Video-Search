@@ -19,6 +19,16 @@ public sealed class AccountsDbContext : IdentityDbContext<AccountUser, IdentityR
 
     public DbSet<UsageCounterRow> UsageCounters => Set<UsageCounterRow>();
 
+    public DbSet<PlanRow> Plans => Set<PlanRow>();
+
+    public DbSet<PlanTranslationRow> PlanTranslations => Set<PlanTranslationRow>();
+
+    public DbSet<PlanEventRow> PlanEvents => Set<PlanEventRow>();
+
+    public DbSet<SubscriptionRow> Subscriptions => Set<SubscriptionRow>();
+
+    public DbSet<SubscriptionEventRow> SubscriptionEvents => Set<SubscriptionEventRow>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -66,6 +76,101 @@ public sealed class AccountsDbContext : IdentityDbContext<AccountUser, IdentityR
             counter.Property(row => row.Searches).HasColumnName("searches");
             counter.Property(row => row.Downloads).HasColumnName("downloads");
             counter.HasIndex(row => row.WindowStart);
+        });
+
+        // The plan catalogue: the numbers the quota gate enforces, and the text a buyer reads in
+        // each language the product ships in.
+        builder.Entity<PlanRow>(plan =>
+        {
+            plan.ToTable("plans");
+            plan.HasKey(row => row.Id);
+            plan.Property(row => row.Id).HasColumnName("id");
+            plan.Property(row => row.Code).HasColumnName("code").HasMaxLength(32).IsRequired();
+            plan.Property(row => row.PriceAmount).HasColumnName("price_amount").HasPrecision(12, 2);
+            plan.Property(row => row.Currency).HasColumnName("currency").HasMaxLength(3).IsRequired();
+            plan.Property(row => row.Interval).HasColumnName("interval").HasConversion<string>().HasMaxLength(8);
+            plan.Property(row => row.SearchesPerHour).HasColumnName("searches_per_hour");
+            plan.Property(row => row.SearchesPerDay).HasColumnName("searches_per_day");
+            plan.Property(row => row.DownloadsPerDay).HasColumnName("downloads_per_day");
+            plan.Property(row => row.Order).HasColumnName("plan_order");
+            plan.Property(row => row.IsActive).HasColumnName("is_active");
+            plan.Property(row => row.CreatedAt).HasColumnName("created_at");
+            plan.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+
+            // The code is the stable machine key, so two plans cannot share one.
+            plan.HasIndex(row => row.Code).IsUnique();
+            plan.HasIndex(row => row.Order);
+
+            plan.HasMany(row => row.Translations)
+                .WithOne(translation => translation.Plan)
+                .HasForeignKey(translation => translation.PlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PlanTranslationRow>(translation =>
+        {
+            translation.ToTable("plan_translations");
+            translation.HasKey(row => new { row.PlanId, row.Language });
+            translation.Property(row => row.PlanId).HasColumnName("plan_id");
+            translation.Property(row => row.Language).HasColumnName("language").HasMaxLength(8).IsRequired();
+            translation.Property(row => row.Name).HasColumnName("name").HasMaxLength(120).IsRequired();
+            translation.Property(row => row.Description).HasColumnName("description").HasMaxLength(500).IsRequired();
+        });
+
+        builder.Entity<PlanEventRow>(record =>
+        {
+            record.ToTable("plan_events");
+            record.HasKey(row => row.Id);
+            record.Property(row => row.Id).HasColumnName("id");
+            record.Property(row => row.PlanId).HasColumnName("plan_id");
+            record.Property(row => row.Kind).HasColumnName("kind").HasMaxLength(16).IsRequired();
+            record.Property(row => row.ActorAccountId).HasColumnName("actor_account_id");
+            record.Property(row => row.ActorEmail).HasColumnName("actor_email").HasMaxLength(256).IsRequired();
+            record.Property(row => row.OccurredAt).HasColumnName("occurred_at");
+            record.Property(row => row.Changes).HasColumnName("changes").IsRequired();
+            record.HasIndex(row => new { row.PlanId, row.OccurredAt });
+        });
+
+        // One subscription per account, and the ledger of everything that happened to it.
+        builder.Entity<SubscriptionRow>(subscription =>
+        {
+            subscription.ToTable("subscriptions");
+            subscription.HasKey(row => row.Id);
+            subscription.Property(row => row.Id).HasColumnName("id");
+            subscription.Property(row => row.AccountId).HasColumnName("account_id");
+            subscription.Property(row => row.PlanId).HasColumnName("plan_id");
+            subscription.Property(row => row.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16);
+            subscription.Property(row => row.PeriodStart).HasColumnName("period_start");
+            subscription.Property(row => row.PeriodEnd).HasColumnName("period_end");
+            subscription.Property(row => row.ExternalReference).HasColumnName("external_reference").HasMaxLength(128);
+            subscription.Property(row => row.Note).HasColumnName("note").HasMaxLength(500);
+            subscription.Property(row => row.CreatedAt).HasColumnName("created_at");
+            subscription.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+
+            subscription.HasIndex(row => row.AccountId).IsUnique();
+
+            subscription.HasOne(row => row.Plan)
+                .WithMany()
+                .HasForeignKey(row => row.PlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<SubscriptionEventRow>(record =>
+        {
+            record.ToTable("subscription_events");
+            record.HasKey(row => row.Id);
+            record.Property(row => row.Id).HasColumnName("id");
+            record.Property(row => row.AccountId).HasColumnName("account_id");
+            record.Property(row => row.Kind).HasColumnName("kind").HasConversion<string>().HasMaxLength(16);
+            record.Property(row => row.FromPlanCode).HasColumnName("from_plan_code").HasMaxLength(32);
+            record.Property(row => row.ToPlanCode).HasColumnName("to_plan_code").HasMaxLength(32);
+            record.Property(row => row.ActorAccountId).HasColumnName("actor_account_id");
+            record.Property(row => row.ActorEmail).HasColumnName("actor_email").HasMaxLength(256).IsRequired();
+            record.Property(row => row.Source).HasColumnName("source").HasConversion<string>().HasMaxLength(16);
+            record.Property(row => row.OccurredAt).HasColumnName("occurred_at");
+            record.Property(row => row.Note).HasColumnName("note").HasMaxLength(500);
+            record.Property(row => row.ExternalReference).HasColumnName("external_reference").HasMaxLength(128);
+            record.HasIndex(row => new { row.AccountId, row.OccurredAt });
         });
     }
 }

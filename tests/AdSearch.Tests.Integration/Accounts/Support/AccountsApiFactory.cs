@@ -9,8 +9,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace AdSearch.Tests.Integration.Accounts;
 
 /// <summary>
-/// The quota numbers a test wants, when it wants something other than the shipped ones. A null
-/// member leaves the shipped value in place.
+/// The free plan's numbers a test wants, when it wants something other than the shipped ones. They
+/// seed the plan the factory's own database starts with, which is the only place the numbers live
+/// now; a null member leaves the shipped value in place.
 /// </summary>
 public sealed record AccountsApiOptions(
     int? SearchesPerHour = null,
@@ -38,6 +39,7 @@ public sealed class AccountsApiFactory : WebApplicationFactory<Program>
     public const string TestPepper = "test-pepper-0123456789abcdef";
 
     private readonly string _tempRoot = Path.Combine(Path.GetTempPath(), "adsearch-m6-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _database;
     private readonly AccountsApiOptions _options;
     private readonly StubMediaAdapter? _media;
 
@@ -51,6 +53,7 @@ public sealed class AccountsApiFactory : WebApplicationFactory<Program>
         _options = options ?? throw new ArgumentNullException(nameof(options));
         Fetcher = fetcher ?? Recorded();
         _media = media;
+        _database = AccountsDatabase.New();
     }
 
     /// <summary>What the API calls for upstream data. A test can hold it, count it or replace it.</summary>
@@ -77,14 +80,14 @@ public sealed class AccountsApiFactory : WebApplicationFactory<Program>
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseSetting("Relay:TempRoot", _tempRoot);
-        builder.UseSetting("ConnectionStrings:Accounts", AccountsDatabase.ConnectionString);
+        builder.UseSetting("ConnectionStrings:Accounts", _database);
         builder.UseSetting("Accounts:IpHashPepper", TestPepper);
         builder.UseSetting("Accounts:AdministratorEmails:0", _options.AdministratorEmail ?? AdministratorEmail);
         builder.UseSetting("Accounts:PublicBaseUrl", "http://localhost/");
 
-        Set(builder, "Search:SearchesPerHour", _options.SearchesPerHour);
-        Set(builder, "Search:SearchesPerDay", _options.SearchesPerDay);
-        Set(builder, "Search:DownloadsPerDay", _options.DownloadsPerDay);
+        Set(builder, "Plans:Free:SearchesPerHour", _options.SearchesPerHour);
+        Set(builder, "Plans:Free:SearchesPerDay", _options.SearchesPerDay);
+        Set(builder, "Plans:Free:DownloadsPerDay", _options.DownloadsPerDay);
         Set(builder, "Search:ConcurrentSearches", _options.ConcurrentSearches);
         Set(builder, "Search:ConcurrentDownloads", _options.ConcurrentDownloads);
         Set(builder, "Search:NewAccountRampDays", _options.RampDays);

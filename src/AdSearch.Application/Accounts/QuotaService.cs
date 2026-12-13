@@ -1,3 +1,4 @@
+using AdSearch.Application.Billing;
 using AdSearch.Domain;
 
 namespace AdSearch.Application.Accounts;
@@ -7,31 +8,38 @@ namespace AdSearch.Application.Accounts;
 /// windows, the ramp and the in-flight caps, enforced on the server before any upstream work.
 /// </summary>
 /// <remarks>
-/// The order is deliberate. The concurrency slot is taken first, because it is the cheapest refusal
+/// The limits come from the plan the account is on, resolved on every request rather than cached, so
+/// an administrator's edit changes what this gate enforces on the account's next call. The order of
+/// the checks is deliberate: the concurrency slot is taken first, because it is the cheapest refusal
 /// and the one that protects the sources; the windows are counted second, and counted even when the
 /// answer comes from the cache, because the design's limit is a limit on searches, not on misses.
 /// </remarks>
 public sealed class QuotaService
 {
     private readonly QuotaOptions _options;
+    private readonly IPlanResolver _plans;
     private readonly IUsageLedger _ledger;
     private readonly ConcurrencyLimiter _slots;
     private readonly TimeProvider _clock;
 
-    public QuotaService(QuotaOptions options, IUsageLedger ledger, ConcurrencyLimiter slots, TimeProvider clock)
+    public QuotaService(QuotaOptions options, IPlanResolver plans, IUsageLedger ledger, ConcurrencyLimiter slots, TimeProvider clock)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _plans = plans ?? throw new ArgumentNullException(nameof(plans));
         _ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
         _slots = slots ?? throw new ArgumentNullException(nameof(slots));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
     /// <summary>The limits this account is held to right now, which the usage meter also shows.</summary>
-    public QuotaLimits LimitsFor(AccountContext account)
+    public async Task<QuotaLimits> LimitsForAsync(AccountContext account, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(account);
 
-        return _options.ForAccount(_clock.GetUtcNow() - account.CreatedAt);
+        var now = _clock.GetUtcNow();
+        var effective = await _plans.ResolveAsync(account.Id, now, ct).ConfigureAwait(false);
+
+        return QuotaPolicy.Limits(effective, now - account.CreatedAt, _options);
     }
 
     /// <summary>Counts one search, or refuses it without counting.</summary>
@@ -39,7 +47,7 @@ public sealed class QuotaService
     {
         ArgumentNullException.ThrowIfNull(account);
 
-        var limits = LimitsFor(account);
+        var limits = await LimitsForAsync(account, ct).ConfigureAwait(false);
         var now = _clock.GetUtcNow();
 
         if (!_slots.TryAcquire(account.Id, UsageKind.Search, limits.ConcurrentSearches))
@@ -90,7 +98,7 @@ public sealed class QuotaService
         ArgumentNullException.ThrowIfNull(account);
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
 
-        var limits = LimitsFor(account);
+        var limits = await LimitsForAsync(account, ct).ConfigureAwait(false);
         var now = _clock.GetUtcNow();
 
         if (await _ledger.TryConsumeDownloadsAsync(account.Id, now, limits.DownloadsPerDay, count, ct).ConfigureAwait(false))
@@ -117,12 +125,12 @@ public sealed class QuotaService
             : _ledger.RefundDownloadsAsync(account.Id, _clock.GetUtcNow(), count, ct);
     }
 
-    /// <summary>Takes one of the two download slots, or refuses because both are in use.</summary>
-    public QuotaDecision TryBeginDownloadTransfer(AccountContext account)
+    /// <summary>Takes one of the download slots the plan allows, or refuses because they are all in use.</summary>
+    public async Task<QuotaDecision> TryBeginDownloadTransferAsync(AccountContext account, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(account);
 
-        var limits = LimitsFor(account);
+        var limits = await LimitsForAsync(account, ct).ConfigureAwait(false);
 
         return _slots.TryAcquire(account.Id, UsageKind.Download, limits.ConcurrentDownloads)
             ? QuotaDecision.Allow
@@ -143,8 +151,9 @@ public sealed class QuotaService
 
         var now = _clock.GetUtcNow();
         var usage = await _ledger.ReadAsync(account.Id, now, ct).ConfigureAwait(false);
+        var limits = await LimitsForAsync(account, ct).ConfigureAwait(false);
 
-        return new UsageReport(usage, LimitsFor(account), NextHour(now), NextDay(now));
+        return new UsageReport(usage, limits, NextHour(now), NextDay(now));
     }
 
     /// <summary>The counters live on UTC windows: one clock, whatever the user's timezone.</summary>

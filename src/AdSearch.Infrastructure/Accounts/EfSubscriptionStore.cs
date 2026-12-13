@@ -1,0 +1,191 @@
+using AdSearch.Application.Billing;
+using AdSearch.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace AdSearch.Infrastructure.Accounts;
+
+/// <summary>
+/// One subscription per account and the append-only ledger beside it. The unique index on
+/// <c>account_id</c> is what makes "one plan per account" true under two administrators clicking at
+/// once, rather than a rule the application hopes it enforced.
+/// </summary>
+public sealed class EfSubscriptionStore : ISubscriptionStore
+{
+    private readonly AccountsDbContext _db;
+
+    public EfSubscriptionStore(AccountsDbContext db) => _db = db ?? throw new ArgumentNullException(nameof(db));
+
+    public async Task<SubscriptionRecord?> FindByAccountAsync(Guid accountId, CancellationToken ct)
+    {
+        var row = await _db.Subscriptions
+            .AsNoTracking()
+            .Include(subscription => subscription.Plan)
+            .FirstOrDefaultAsync(subscription => subscription.AccountId == accountId, ct)
+            .ConfigureAwait(false);
+
+        return row is null ? null : ToRecord(row, row.Plan?.Code ?? string.Empty);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, SubscriptionRecord>> ForAccountsAsync(
+        IReadOnlyCollection<Guid> accountIds,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(accountIds);
+
+        if (accountIds.Count == 0)
+        {
+            return new Dictionary<Guid, SubscriptionRecord>();
+        }
+
+        var rows = await _db.Subscriptions
+            .AsNoTracking()
+            .Include(subscription => subscription.Plan)
+            .Where(subscription => accountIds.Contains(subscription.AccountId))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return rows.ToDictionary(row => row.AccountId, row => ToRecord(row, row.Plan?.Code ?? string.Empty));
+    }
+
+    public async Task<SubscriptionRecord> SaveAsync(SubscriptionWrite write, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+
+        var row = await _db.Subscriptions
+            .Include(subscription => subscription.Plan)
+            .FirstOrDefaultAsync(subscription => subscription.AccountId == write.AccountId, ct)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            row = new SubscriptionRow
+            {
+                Id = Guid.NewGuid(),
+                AccountId = write.AccountId,
+                CreatedAt = write.UpdatedAt,
+            };
+
+            _db.Subscriptions.Add(row);
+        }
+
+        row.PlanId = write.PlanId;
+        row.Status = write.Status;
+        row.PeriodStart = write.PeriodStart;
+        row.PeriodEnd = write.PeriodEnd;
+        row.ExternalReference = write.ExternalReference;
+        row.Note = write.Note;
+        row.UpdatedAt = write.UpdatedAt;
+
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        // The plan's code travels with the subscription so a caller never has to join to say which
+        // plan it was, and so the ledger's from/to codes are the same vocabulary. It is read as a
+        // projection rather than through the navigation: the navigation still points at the plan the
+        // subscription had before this write.
+        var planCode = await _db.Plans
+            .AsNoTracking()
+            .Where(plan => plan.Id == row.PlanId)
+            .Select(plan => plan.Code)
+            .FirstAsync(ct)
+            .ConfigureAwait(false);
+
+        return ToRecord(row, planCode);
+    }
+
+    public async Task<SubscriptionRecord?> EnsureAsync(SubscriptionWrite write, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+
+        var exists = await _db.Subscriptions
+            .AsNoTracking()
+            .AnyAsync(subscription => subscription.AccountId == write.AccountId, ct)
+            .ConfigureAwait(false);
+
+        return exists ? null : await SaveAsync(write, ct).ConfigureAwait(false);
+    }
+
+    public async Task AppendEventAsync(SubscriptionEventRecord record, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        _db.SubscriptionEvents.Add(new SubscriptionEventRow
+        {
+            Id = record.Id == Guid.Empty ? Guid.NewGuid() : record.Id,
+            AccountId = record.AccountId,
+            Kind = record.Kind,
+            FromPlanCode = record.FromPlanCode,
+            ToPlanCode = record.ToPlanCode,
+            ActorAccountId = record.ActorAccountId,
+            ActorEmail = record.ActorEmail,
+            Source = record.Source,
+            OccurredAt = record.OccurredAt,
+            Note = record.Note,
+            ExternalReference = record.ExternalReference,
+        });
+
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<SubscriptionEventRecord>> EventsAsync(Guid accountId, int limit, CancellationToken ct)
+    {
+        var rows = await _db.SubscriptionEvents
+            .AsNoTracking()
+            .Where(row => row.AccountId == accountId)
+            .OrderByDescending(row => row.OccurredAt)
+            .Take(Math.Clamp(limit, 1, 200))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return rows
+            .Select(row => new SubscriptionEventRecord(
+                row.Id,
+                row.AccountId,
+                row.Kind,
+                row.FromPlanCode,
+                row.ToPlanCode,
+                row.ActorAccountId,
+                row.ActorEmail,
+                row.Source,
+                row.OccurredAt,
+                row.Note,
+                row.ExternalReference))
+            .ToArray();
+    }
+
+    public async Task<int> BackfillAsync(Guid planId, DateTimeOffset now, CancellationToken ct)
+    {
+        // One statement for the subscriptions and one for their ledger rows, both driven by the same
+        // "has no subscription" predicate, so a database from before plans is brought forward in one
+        // pass and every account that gained a plan has a fact saying so.
+        var given = await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+             WITH inserted AS (
+                 INSERT INTO subscriptions (id, account_id, plan_id, status, period_start, period_end, created_at, updated_at)
+                 SELECT gen_random_uuid(), u."Id", {planId}, {"Active"}, u."CreatedAt", NULL, {now}, {now}
+                 FROM users u
+                 WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.account_id = u."Id")
+                 RETURNING id, account_id
+             )
+             INSERT INTO subscription_events (id, account_id, kind, from_plan_code, to_plan_code, actor_account_id, actor_email, source, occurred_at, note, external_reference)
+             SELECT gen_random_uuid(), i.account_id, {"PlanAssigned"}, NULL, (SELECT code FROM plans WHERE id = {planId}), NULL, {"system"}, {"System"}, {now}, {"Backfilled at startup"}, NULL
+             FROM inserted i
+             """,
+            ct).ConfigureAwait(false);
+
+        return given;
+    }
+
+    private static SubscriptionRecord ToRecord(SubscriptionRow row, string planCode) =>
+        new(
+            row.Id,
+            row.AccountId,
+            row.PlanId,
+            planCode,
+            row.Status,
+            row.PeriodStart,
+            row.PeriodEnd,
+            row.ExternalReference,
+            row.Note,
+            row.CreatedAt,
+            row.UpdatedAt);
+}
