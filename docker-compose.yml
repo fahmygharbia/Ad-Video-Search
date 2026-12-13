@@ -1,0 +1,44 @@
+# Local development dependencies only (design 12.1): Redis and Postgres, plus the temporary
+# volume the relay writes to. The production topology (Caddy, two app containers, the browser
+# host, the temp volume) is written at deploy time, not here.
+services:
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: adsearch
+      POSTGRES_USER: adsearch
+      POSTGRES_PASSWORD: local-development-only
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  api:
+    build: .
+    depends_on:
+      - postgres
+    environment:
+      Relay__TempRoot: /var/lib/adsearch/tmp
+      # The account database. A secret in a real deployment, so it comes from the environment;
+      # these are the compose Postgres credentials and nothing else uses them.
+      ConnectionStrings__Accounts: Host=postgres;Port=5432;Database=adsearch;Username=adsearch;Password=local-development-only
+      Accounts__IpHashPepper: local-compose-pepper-change-me
+    volumes:
+      - temp-data:/var/lib/adsearch/tmp
+
+volumes:
+  postgres-data:
+
+  # The relay's volume. PRD 8.4 criterion 10: no snapshot, no backup, no replication, and
+  # encryption at rest. The labels are the deployment's own statement of that, and
+  # AdSearch.Tests.Relay reads them.
+  temp-data:
+    labels:
+      adsearch.backup: "none"
+      adsearch.encryption-at-rest: "required"

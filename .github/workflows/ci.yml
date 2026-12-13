@@ -1,0 +1,85 @@
+name: CI
+
+# Builds and tests the whole tree on stock GitHub-hosted runners. Nothing is deployed and no
+# repository secret is needed: the Postgres below is a throwaway service container that carries the
+# same local-development credentials as docker-compose.yml, and the live smoke tests stay opt-in, so
+# CI never reaches the real ad libraries.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: .NET build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: adsearch
+          POSTGRES_USER: adsearch
+          POSTGRES_PASSWORD: local-development-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U adsearch -d adsearch"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The account tests create and migrate a database of their own, adsearch_test, so they connect
+      # to the server's default database rather than to POSTGRES_DB.
+      ADSEARCH_TEST_DB: "Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only"
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          # global.json pins the SDK; CI uses the same one so a newer analyzer cannot fail the build.
+          dotnet-version: "10.0.405"
+
+      - name: Restore
+        run: dotnet restore AdSearch.slnx
+
+      - name: Build
+        run: dotnet build AdSearch.slnx --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test AdSearch.slnx --no-build --configuration Release
+
+  web:
+    name: Angular build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build

@@ -1,0 +1,94 @@
+{
+  "source": "TikTok Creative Center, top ads",
+  "capturedAt": "2026-12-13T21:29:00+02:00",
+  "capturedFrom": "ads.tiktok.com, signed out, no cookies, no proxy, from this host",
+  "how": "GET https://ads.tiktok.com/creative_radar_api/v1/top_ads/v2/list with three headers: web-id (any stable id string), timestamp (epoch seconds) and user-sign, which is md5 of salt-webid-timestamp folded to sixteen hex characters. The salt was read out of the site's own _app chunk. Each fixture file holds the request URL beside the response body it produced.",
+  "signature": {
+    "recipe": "md5(\"<salt>-<web-id>-<timestamp>\") as 32 hex digits, then 16 characters, each the XOR of digit i and digit i+16",
+    "salt": "A7B&9z#1G6$2K@8M!3",
+    "saltLocation": "a single string literal inside the page's _app-<hash>.js chunk (7.3 MB), matched by exactly one named pattern",
+    "pathIsNotSigned": "the request path is not part of the signed material; a signature over salt, web-id and timestamp alone answers code 0",
+    "refusedSignature": "HTTP 200 with {\"code\":40101,\"msg\":\"no permission\"}"
+  },
+  "files": [
+    {
+      "file": "SA/coffee-page1.json",
+      "what": "keyword coffee, Saudi Arabia, page 1, limit 20, order_by ctr, period 30",
+      "records": 4,
+      "totalAvailable": 4,
+      "hasMore": false,
+      "note": "Two of the four records carry an empty brand_name, which is the measured reason an advertiser name is not promised."
+    },
+    {
+      "file": "SA/top-ads-page1.json",
+      "what": "empty keyword (the site's own top-ads list), Saudi Arabia, page 1",
+      "records": 20,
+      "totalAvailable": 221,
+      "hasMore": true
+    },
+    {
+      "file": "SA/top-ads-page2.json",
+      "what": "the same query, page 2",
+      "records": 20,
+      "totalAvailable": 221,
+      "hasMore": true,
+      "note": "Page 2 shares no record with page 1 (measured across pages 1, 2 and 3: zero overlap), so pagination is real and the adapter follows it."
+    },
+    {
+      "file": "AE/coffee-page1.json",
+      "what": "keyword coffee, United Arab Emirates",
+      "records": 3,
+      "totalAvailable": 3
+    },
+    {
+      "file": "EG/coffee-page1.json",
+      "what": "keyword coffee, Egypt",
+      "records": 1,
+      "totalAvailable": 1,
+      "note": "Kept as evidence for a design claim that did not reproduce: design 4.3 says Egypt is not served, and the endpoint answers code 0 with a record. An invalid country code (XX, ZZ) answers code 0 with zero records, so the filter is applied rather than ignored. Whether Egypt should be offered is a product decision; the adapter's declared coverage follows the design (Saudi Arabia and United Arab Emirates) and is recorded in the README."
+    },
+    {
+      "file": "AU/too-many-requests.json",
+      "what": "the platform's own throttle",
+      "records": 0,
+      "response": "HTTP 200 with {\"code\":40100,\"msg\":\"too many requests\"}",
+      "note": "Caught on 13 December 2026 while sweeping countries at one request a second, after 15 to 27 requests. This is the ceiling design 7.3 said was unmeasured, and it is why the adapter maps 40100 to the Throttled fault and runs its bucket at half that rate."
+    },
+    {
+      "file": "SA/signature-rejected.json",
+      "what": "the same request as coffee-page1, signed with sixteen zeroes",
+      "records": 0,
+      "response": "HTTP 200 with {\"code\":40101,\"msg\":\"no permission\"}",
+      "note": "The dedicated fault path: refresh the salt once, retry once, then raise the signature-refused fault rather than return an empty page."
+    },
+    {
+      "file": "SA/limit-rejected.json",
+      "what": "limit=25, one above the measured ceiling",
+      "records": 0,
+      "response": "HTTP 200 with code 40000 and a field validation message naming Limit",
+      "note": "The measured reason the page size is 20: limit=20 answers 20 records, limit=25 is refused."
+    },
+    {
+      "file": "SA/bundle-excerpt.js",
+      "what": "a 1.4 KB excerpt of the real _app chunk around the salt literal",
+      "note": "The extraction test runs on this, not on a synthetic string. Run against the whole 7.3 MB chunk, the named pattern matched exactly one literal and it was the salt."
+    },
+    {
+      "file": "media/7715010952388149266-720p.mp4",
+      "what": "one real 720p mp4 from the video_url of a captured record",
+      "bytes": 728403,
+      "contentType": "video/mp4",
+      "note": "Range is honoured by the CDN (206 with Content-Range, Accept-Ranges: bytes), which is what the media descriptor declares. The URL is signed and expires, so the fixture keeps the bytes and not the link."
+    }
+  ],
+  "otherMeasurements": [
+    "limit: 20 is the maximum; 25 and above answer code 40000.",
+    "order_by: ctr and like answer code 0; cost, views and an empty value answer code 40000.",
+    "period: 7, 30 and 180 all answer code 0, with total_count 37, 221 and 500 for an empty keyword in Saudi Arabia.",
+    "pagination: {has_more, page, size, total_count}; total_count is the platform's own count for the query.",
+    "record fields: ad_title, brand_name, cost, ctr, favorite, id, industry_key, is_search, like, objective_key, video_info{vid, duration, cover, video_url{720p}, width, height}. No run dates, no country, no advertiser id.",
+    "across 48 captured records: id 48, duration 48, cover 48, 720p 48, title 47, brand_name 9.",
+    "the signed mp4 URL rotates on every request: two identical searches returned the same four records with zero identical URLs.",
+    "no per-ad route: /business/creativecenter/inspiration/topads/pc/en/detail/{id} and /detail/{vid} both answer 404, so a card's source link is the site's top-ads page for the country."
+  ]
+}

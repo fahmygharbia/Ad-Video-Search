@@ -1,0 +1,36 @@
+{
+  "requestUrl": "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=EG&q=nike&search_type=keyword_unordered&media_type=video",
+  "capturedAt": "2026-12-13T20:48:27+02:00",
+  "httpStatus": 200,
+  "documentBytes": 1982761,
+  "documentPath": "keyword-nike-video.html",
+  "totalAvailable": 296,
+  "records": 30,
+  "recordsWithVideosArray": 27,
+  "recordsWithCards": 3,
+  "videoUrlsInCards": 3,
+  "recordsWithImagesArray": 0,
+  "firstAdArchiveId": "1588153329760669",
+  "challenge": {
+    "status": 403,
+    "bytes": 481,
+    "path": "challenge-403-sample.html",
+    "shape": "a 403 document whose inline script POSTs to a __rd_verify_<token> path and then reloads"
+  },
+  "media": {
+    "path": "media/1683875283373637-sd.mp4",
+    "bytes": 969348,
+    "contentType": "video/mp4",
+    "sourceAdArchiveId": "1683875283373637",
+    "pageName": "Fitness Park Espana"
+  },
+  "notes": [
+    "Captured with plain headless Chrome 159 from this host, signed out, no cookies.",
+    "The document carries the records as relay JSON at ad_library_main.search_results_connection; the key appears exactly once.",
+    "count is the platform's own total for the query (296); the document holds one page of 30 records.",
+    "snapshot.body is an object with a text member, not a bare string, on every record in this capture.",
+    "snapshot.images is empty on all 30 records: the image URL lives on snapshot.cards[].original_image_url for the 3 DPA records.",
+    "Video URLs live on snapshot.videos[] for the 27 VIDEO records and on snapshot.cards[] for the 3 DPA records.",
+    "The mp4 is a real recorded file served by video-sea5-1.xx.fbcdn.net; its URL is signed and expires, so the fixture keeps the bytes, not the link."
+  ]
+}

@@ -1,0 +1,271 @@
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">AV</span>
+      <div class="brand-text">
+        <h1>Ad Video Search</h1>
+        <p>Meta Ad Library &middot; Google Transparency Center &middot; TikTok Creative Center</p>
+      </div>
+    </div>
+
+    <div class="window">
+      <span class="window-label">Run window</span>
+      <input type="date" class="date-input" [value]="from()" (change)="setFrom($event)" aria-label="From" />
+      <span class="window-to">to</span>
+      <input type="date" class="date-input" [value]="to()" (change)="setTo($event)" aria-label="To" />
+      <button type="button" class="link-button" (click)="lastNinetyDays()">Last 90 days</button>
+    </div>
+
+    @if (session.account(); as account) {
+      <div class="account">
+        <div class="account-line">
+          <span class="account-email">{{ account.email }}</span>
+          <button type="button" class="link-button" (click)="signOut()">Sign out</button>
+        </div>
+        <p class="account-usage">{{ usageLine() }}</p>
+      </div>
+    }
+  </header>
+
+  <section class="search">
+    <div class="search-main">
+      <input
+        class="keyword"
+        type="search"
+        placeholder="Keyword, for example coffee or nike"
+        [value]="keyword()"
+        (input)="setKeyword($event)"
+        (keydown.enter)="search()"
+        aria-label="Keyword" />
+
+      <select class="select" [value]="country()" (change)="setCountry($event)" aria-label="Country">
+        @for (country of countries(); track country.code) {
+          <option [value]="country.code">{{ country.label }}</option>
+        }
+      </select>
+
+      <button type="button" class="button button-primary search-button" [disabled]="searching()" (click)="search()">
+        @if (searching()) {
+          Searching &middot; {{ elapsed().toFixed(1) }}s
+        } @else {
+          Search
+        }
+      </button>
+    </div>
+
+    <div class="search-sub">
+      <div class="source-toggles" aria-label="Platforms">
+        @for (source of platforms; track source) {
+          <button
+            type="button"
+            class="chip-toggle"
+            [class.is-on]="sourceEnabled(source)"
+            (click)="toggleSource(source)">
+            {{ source }}
+            @if (capability(source); as caps) {
+              <em>{{ caps.countries.includes(country()) ? 'covers ' + countryLabel() : 'not in ' + countryLabel() }}</em>
+            }
+          </button>
+        }
+      </div>
+
+      <button type="button" class="chip-toggle" [class.is-on]="videoOnly()" (click)="toggleVideoOnly()">
+        Video only
+      </button>
+
+      <label class="fetch-budget">
+        Fetch per source
+        <select class="select select-small" [value]="resultsPerSource()" (change)="setResults($event)">
+          <option value="50">50</option>
+          <option value="150">150</option>
+          <option value="300">300</option>
+        </select>
+      </label>
+
+      <span class="hint">A fetch budget, not a promise: Meta answers with one page whatever you ask for.</span>
+    </div>
+  </section>
+
+  @if (quotaRefusal(); as refusal) {
+    <div class="quota" role="alert">
+      <div class="quota-text">
+        <strong>{{ refusal.message }}</strong>
+        <span class="quota-meter">{{ usageLine() }}</span>
+      </div>
+      @if (quotaWait()) {
+        <span class="quota-wait">Unlocks in {{ quotaWait() }}</span>
+      }
+      <button type="button" class="icon-button" (click)="dismissQuota()">Dismiss</button>
+    </div>
+  }
+
+  @if (problem()) {
+    <div class="problem" role="alert">{{ problem() }}</div>
+  }
+
+  @if (outcome(); as answer) {
+    <section class="answer" aria-label="What the search returned">
+      <div class="stat">
+        <span class="stat-number">{{ count(answer.fetchedWindowSize) }}</span>
+        <span class="stat-label">ads fetched</span>
+        <span class="stat-note">from {{ answered() }} of {{ answer.sources.length }} sources</span>
+      </div>
+
+      <div class="stat">
+        <span class="stat-number">{{ count(downloadable()) }}</span>
+        <span class="stat-label">downloadable</span>
+        <span class="stat-note">
+          {{ count(answer.fetchedWindowSize - downloadable()) }}
+          {{ answer.fetchedWindowSize - downloadable() === 1 ? 'has' : 'have' }} no file to hand over
+        </span>
+      </div>
+
+      <div class="stat">
+        <span class="stat-number">{{ count(shown().length) }}</span>
+        <span class="stat-label">shown after filters</span>
+        <span class="stat-note">{{ activeFilters() }} filter{{ activeFilters() === 1 ? '' : 's' }} active</span>
+      </div>
+
+      @if (metaOutcome(); as meta) {
+        <div class="stat stat-meta">
+          <span class="stat-number">
+            {{ count(meta.returned) }}@if (meta.totalAvailable !== null) {<em> of {{ count(meta.totalAvailable) }}</em>}
+          </span>
+          <span class="stat-label">Meta, one page</span>
+          <span class="stat-note">the platform's own count; Meta refuses page two</span>
+        </div>
+      }
+    </section>
+
+    <section class="source-row" aria-label="Per-source answer">
+      @for (source of outcomeSources(); track source.source) {
+        <article class="source" [attr.data-tone]="tone(source)">
+          <div class="source-head">
+            <span class="dot" aria-hidden="true"></span>
+            <strong>{{ capability(source.source)?.displayName ?? source.source }}</strong>
+            <span class="source-state">{{ word(source) }}</span>
+          </div>
+
+          <p class="source-count">{{ counts(source) }}</p>
+
+          @if (source.state !== 'Ok' || source.returned === 0) {
+            <p class="source-sentence">{{ sentence(source) }}</p>
+          }
+
+          @if (source.source === 'Meta' && source.totalAvailable !== null && source.totalAvailable > source.returned) {
+            <p class="source-foot">
+              One page is all Meta gives us: page two is refused. A wider result comes from another keyword
+              or country, not from fetching more.
+            </p>
+          }
+
+          <p class="source-time">{{ source.elapsedMs }} ms</p>
+        </article>
+      }
+    </section>
+
+    <app-filter-bar
+      [definitions]="definitions()"
+      [state]="filters()"
+      [fetched]="cards().length"
+      [countryLabel]="countryLabel()"
+      [dateLabel]="dateLabel()"
+      [platformLabel]="platformLabel()"
+      (patch)="patchFilters($event)"
+      (reset)="resetFilters()" />
+  }
+
+  <section class="results">
+    <header class="results-head">
+      <div>
+        <h2>
+          @if (outcome()) {
+            {{ count(shown().length) }} card{{ shown().length === 1 ? '' : 's' }}
+          } @else {
+            Results
+          }
+        </h2>
+        <p class="results-note">
+          @if (outcome() && activeFilters() > 0) {
+            Narrowed from {{ count(cards().length) }} fetched cards.
+          }
+          @if (result().hiddenWithoutDuration > 0) {
+            {{ result().hiddenWithoutDuration }} hidden because their source states no duration.
+          }
+          @if (outcome() && activeFilters() === 0) {
+            In the platform's order, longest running first.
+          }
+        </p>
+      </div>
+
+      <div class="results-actions">
+        @if (selectedCount() > 0) {
+          <span class="selection">{{ selectedCount() }} selected</span>
+          <button type="button" class="button button-primary" (click)="downloadSelected()">
+            Download {{ selectedCount() }}
+          </button>
+          <button type="button" class="link-button" (click)="clearSelection()">Clear</button>
+        } @else if (shown().length > 0) {
+          <button type="button" class="button" (click)="selectAllDownloadable()">
+            Select all downloadable
+          </button>
+        }
+      </div>
+    </header>
+
+    @if (!outcome()) {
+      <div class="empty">
+        <h3>Search the three libraries at once</h3>
+        <p>
+          Type a keyword and press Search. Each library answers for itself: what it found, what it could
+          not, and the reason. Cards say what their source does not carry instead of leaving a gap.
+        </p>
+      </div>
+    } @else if (shown().length === 0) {
+      <div class="empty">
+        <h3>No card matches these filters</h3>
+        <p>
+          {{ count(cards().length) }} cards were fetched for this search. The filters only narrow that
+          window, so resetting them brings the cards back; a wider search needs another keyword or country.
+        </p>
+        <button type="button" class="button" (click)="resetFilters()">Reset filters</button>
+      </div>
+    } @else {
+      <div class="grid">
+        @for (card of shown(); track card.internalKey) {
+          <app-ad-card
+            [card]="card"
+            [capabilities]="capability(card.source)"
+            [selected]="isSelected(card)"
+            (open)="openDetail($event)"
+            (select)="toggleSelect($event)" />
+        }
+      </div>
+    }
+  </section>
+</div>
+
+@if (detail(); as card) {
+  <div class="drawer-scrim" (click)="closeDetail()"></div>
+  <app-card-detail
+    [card]="card"
+    [capabilities]="capability(card.source)"
+    (closed)="closeDetail()"
+    (download)="downloadOne($event)" />
+}
+
+@if (queue().length > 0) {
+  <app-queue-panel
+    [items]="queue()"
+    [batch]="batch()"
+    [archiveState]="archiveState()"
+    [archiveBytes]="archiveBytes()"
+    [archiveReason]="archiveReason()"
+    (dismiss)="dismissQueue()"
+    (pause)="pauseBatch()"
+    (resume)="resumeBatch()"
+    (cancel)="cancelBatch()"
+    (retryArchive)="retryArchive()"
+    (saveAgain)="saveArchiveAgain()"
+  />
+}

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>AdSearch.Tests.Architecture</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AdSearch.Domain\AdSearch.Domain.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Sources.Abstractions\AdSearch.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Sources.Meta\AdSearch.Sources.Meta.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Sources.Google\AdSearch.Sources.Google.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Sources.TikTok\AdSearch.Sources.TikTok.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Sources.Testing\AdSearch.Sources.Testing.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Browser\AdSearch.Browser.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.BrowserHost\AdSearch.BrowserHost.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Application\AdSearch.Application.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Infrastructure\AdSearch.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Relay\AdSearch.Relay.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Api\AdSearch.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Mono.Cecil" />
+  </ItemGroup>
+</Project>

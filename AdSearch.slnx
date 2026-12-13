@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AdSearch.Api/AdSearch.Api.csproj" />
+    <Project Path="src/AdSearch.Application/AdSearch.Application.csproj" />
+    <Project Path="src/AdSearch.Browser/AdSearch.Browser.csproj" />
+    <Project Path="src/AdSearch.BrowserHost/AdSearch.BrowserHost.csproj" />
+    <Project Path="src/AdSearch.Domain/AdSearch.Domain.csproj" />
+    <Project Path="src/AdSearch.Infrastructure/AdSearch.Infrastructure.csproj" />
+    <Project Path="src/AdSearch.Relay/AdSearch.Relay.csproj" />
+    <Project Path="src/AdSearch.Sources.Abstractions/AdSearch.Sources.Abstractions.csproj" />
+    <Project Path="src/AdSearch.Sources.Google/AdSearch.Sources.Google.csproj" />
+    <Project Path="src/AdSearch.Sources.Meta/AdSearch.Sources.Meta.csproj" />
+    <Project Path="src/AdSearch.Sources.Testing/AdSearch.Sources.Testing.csproj" />
+    <Project Path="src/AdSearch.Sources.TikTok/AdSearch.Sources.TikTok.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AdSearch.Tests.Architecture/AdSearch.Tests.Architecture.csproj" />
+    <Project Path="tests/AdSearch.Tests.Integration/AdSearch.Tests.Integration.csproj" />
+    <Project Path="tests/AdSearch.Tests.Relay/AdSearch.Tests.Relay.csproj" />
+    <Project Path="tests/AdSearch.Tests.Sources/AdSearch.Tests.Sources.csproj" />
+    <Project Path="tests/AdSearch.Tests.Unit/AdSearch.Tests.Unit.csproj" />
+  </Folder>
+</Solution>

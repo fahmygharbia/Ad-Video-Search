@@ -1,0 +1,55 @@
+using AdSearch.Application.Accounts;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AdSearch.Infrastructure.Accounts;
+
+/// <summary>
+/// Wires the account surface: the database context, Identity's user manager with this product's
+/// password and lockout policy, and the ports the application layer talks to.
+/// </summary>
+public static class AccountsServiceCollectionExtensions
+{
+    /// <summary>How many failed passwords lock an account, and for how long.</summary>
+    public const int MaxFailedAccessAttempts = 5;
+
+    public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
+
+    /// <summary>The shortest password the product accepts. Length does more than character classes.</summary>
+    public const int MinimumPasswordLength = 12;
+
+    public static IServiceCollection AddAccountsInfrastructure(this IServiceCollection services, string connectionString)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+
+        services.AddDbContext<AccountsDbContext>(options =>
+            options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure(3)));
+
+        services
+            .AddIdentityCore<AccountUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = MinimumPasswordLength;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequiredUniqueChars = 4;
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = MaxFailedAccessAttempts;
+                options.Lockout.DefaultLockoutTimeSpan = LockoutDuration;
+            })
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<AccountsDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.AddScoped<IAccountStore, IdentityAccountStore>();
+        services.AddScoped<IUsageLedger, EfUsageLedger>();
+        services.AddScoped<ITermsRegister, EfTermsRegister>();
+        services.AddSingleton<IAccountMailer, LoggingAccountMailer>();
+
+        return services;
+    }
+}

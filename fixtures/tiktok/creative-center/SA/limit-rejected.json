@@ -1,0 +1,1 @@
+{"url": "https://ads.tiktok.com/creative_radar_api/v1/top_ads/v2/list?period=30&page=1&limit=25&order_by=ctr&country_code=SA&keyword=coffee", "resp": "{\"code\":40000,\"msg\":\"Key: 'GetTopAdsMaterialListV2Params.Limit' Error:Field validation for 'Limit' failed on the 'max' tag\",\"request_id\":\"202612140330102906431E46198392E776\"}"}

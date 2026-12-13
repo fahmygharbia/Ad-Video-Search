@@ -1,0 +1,49 @@
+{
+  "source": "Google Ads Transparency Center",
+  "capturedAt": "2026-12-13T20:22:00Z",
+  "capturedFrom": "adstransparency.google.com, signed out, no cookies, no proxy",
+  "how": "The page's own XMLHttpRequest.send and window.fetch were patched in a browser, the site's own search was driven through its UI, and the request bodies and responses were read back out of the page.",
+  "region": "EG (geoCriteriaId 2818)",
+  "files": [
+    {
+      "file": "nike-com-page1.json",
+      "what": "SearchCreatives, first page of a domain search for nike.com in Egypt",
+      "request": "f.req={\"2\":40,\"3\":{\"8\":[2818],\"12\":{\"1\":\"nike.com\",\"2\":true}},\"7\":{\"1\":1,\"2\":0,\"3\":2840}}",
+      "records": 40,
+      "totalAvailable": 76,
+      "nextPageToken": true
+    },
+    {
+      "file": "nike-com-page2.json",
+      "what": "SearchCreatives, second page of the same search, using the token page 1 returned",
+      "records": 36,
+      "totalAvailable": 76,
+      "nextPageToken": false
+    },
+    {
+      "file": "nike-com-video-only.json",
+      "what": "SearchCreatives with the video format filter (protoQuery field 4 = 3)",
+      "records": 18,
+      "totalAvailable": 18,
+      "note": "Every record carries a preview loader and no thumbnail: the measured reason MediaAvailability is PreviewOnly for this source."
+    },
+    {
+      "file": "advertiser-nike-retail-bv.json",
+      "what": "SearchCreatives scoped to two advertiser ids, captured from the site's own search box",
+      "records": 40,
+      "totalAvailable": 59
+    },
+    {
+      "file": "keyword-nike-suggestions.json",
+      "what": "SearchSuggestions for the keyword nike in Egypt: the only measured route from a keyword to records",
+      "request": "f.req={\"1\":\"nike\",\"2\":10,\"3\":10,\"4\":[2818],\"5\":{\"1\":1}}"
+    },
+    {
+      "file": "thumbnail-simgad-2511038379301775514.png",
+      "what": "One real thumbnail, fetched from the URL inside a record's img fragment",
+      "url": "https://tpc.googlesyndication.com/archive/simgad/2511038379301775514",
+      "contentType": "image/png",
+      "bytes": 86869
+    }
+  ]
+}
