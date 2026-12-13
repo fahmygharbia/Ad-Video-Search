@@ -51,10 +51,35 @@ public static class AccountsSchema
 
         foreach (var name in AccountRoles.All)
         {
-            if (!await roles.RoleExistsAsync(name).ConfigureAwait(false))
-            {
-                await roles.CreateAsync(new IdentityRole<Guid>(name)).ConfigureAwait(false);
-            }
+            await EnsureRoleAsync(roles, name).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Makes one role exist, and treats "it already exists" as success.
+    /// </summary>
+    /// <remarks>
+    /// The check and the create are two statements, so two instances starting at the same moment can
+    /// both find the role missing and both insert it. The database keeps one and refuses the other
+    /// with a duplicate key on RoleNameIndex. That refusal is the outcome we wanted, so it is not a
+    /// failure: the role exists afterwards, which is all this method promises. Anything that leaves
+    /// the role missing is a failure and is raised.
+    /// </remarks>
+    private static async Task EnsureRoleAsync(RoleManager<IdentityRole<Guid>> roles, string name)
+    {
+        if (await roles.RoleExistsAsync(name).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var created = await roles.CreateAsync(new IdentityRole<Guid>(name)).ConfigureAwait(false);
+
+        if (created.Succeeded || await roles.RoleExistsAsync(name).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"The role '{name}' could not be created: {string.Join("; ", created.Errors.Select(error => error.Description))}");
     }
 }

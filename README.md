@@ -28,7 +28,7 @@ the decisions behind each one.
 | Quotas | Server-enforced: 20 searches an hour, 40 a day, 30 downloads a day, one search and two downloads at a time. A refusal is a 429 with a sentence, not an empty result. |
 | Terms | Acceptance recorded with the document version and a timestamp. A version change puts every account back through the gate. |
 | Sign-in and the terms gate | Angular screens for sign-in and registration. The terms are shown with their version and accepted in the same step that creates the account; a session cookie rides on every call, and a 401 sends the user to sign-in and back to where they were. A refusal for quota or for a stale terms version is shown with the API's own sentence. |
-| Tests | 295. 291 run on every build, 54 of them against a real Postgres, and 4 are opt-in live smoke tests that reach the real ad libraries. |
+| Tests | 296. 292 run on every build, 55 of them against a real Postgres, and 4 are opt-in live smoke tests that reach the real ad libraries. |
 
 ## Not here yet
 
