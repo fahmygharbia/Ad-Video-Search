@@ -181,19 +181,24 @@ jobs:
       - name: Smoke test the running product
         run: |
           set -euo pipefail
-          # Wait for the API through the proxy. Waiting on / instead is what broke the first run:
-          # nginx answers that itself, so the loop finished before the API had bound a port and the
-          # next call got a 502.
-          for attempt in $(seq 1 90); do
-            if curl -fsS http://localhost:8080/api/accounts/terms/current > /dev/null 2>&1; then break; fi
-            sleep 2
-          done
+          base=http://localhost:8080
+
+          # Every call retries, because the first request can land while the API is still migrating.
+          # Responses go to a file rather than into `grep -q`: under `pipefail`, grep -q closes the
+          # pipe as soon as it matches and curl reports a failure that is not one.
+          fetch() { curl -fsS --max-time 10 --retry 15 --retry-all-errors --retry-delay 2 "$1"; }
+
+          fetch "$base/" > landing.html
+          grep -qi "ad video search" landing.html
           echo "the landing page is served by nginx"
-          curl -fsS http://localhost:8080/ | grep -qi "ad video search"
+
+          fetch "$base/api/accounts/terms/current" > terms.json
+          grep -q "terms-of-service" terms.json
           echo "the open terms route answers through the proxy, which means the API migrated and seeded"
-          curl -fsS http://localhost:8080/api/accounts/terms/current | grep -q "terms-of-service"
+
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --retry 5 --retry-all-errors "$base/api/search")
+          test "$code" = "401"
           echo "an anonymous search is refused, which means the gate is on"
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/search)" = "401"
 
       - name: Container logs on failure
         if: failure()

@@ -1,3 +1,4 @@
+using AdSearch.Api;
 using AdSearch.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -68,11 +69,12 @@ public sealed class SchemaStartupTests
         var services = new ServiceCollection();
 
         services.AddLogging();
-        services.AddDbContext<AccountsDbContext>(options => options.UseNpgsql(connectionString));
-        services
-            .AddIdentityCore<AccountUser>()
-            .AddRoles<IdentityRole<Guid>>()
-            .AddEntityFrameworkStores<AccountsDbContext>();
+
+        // The shipped registration, not a hand-built one: the initialiser now seeds the plan catalogue
+        // and backfills subscriptions as well as the roles, so a provider that only knows about
+        // Identity would fail on the first service it cannot resolve.
+        services.AddAccountsInfrastructure(connectionString);
+        services.AddSingleton(new PlanOptions().ToSeed());
 
         return services.BuildServiceProvider();
     }
