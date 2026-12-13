@@ -196,7 +196,9 @@ jobs:
           grep -q "terms-of-service" terms.json
           echo "the open terms route answers through the proxy, which means the API migrated and seeded"
 
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --retry 5 --retry-all-errors "$base/api/search")
+          # /api/search is a POST; a GET answers 405 and would have looked like a refusal.
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --retry 5 --retry-all-errors \
+            -X POST -H 'Content-Type: application/json' -d '{}' "$base/api/search")
           test "$code" = "401"
           echo "an anonymous search is refused, which means the gate is on"
 
