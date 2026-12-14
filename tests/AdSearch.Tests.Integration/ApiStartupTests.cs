@@ -1,5 +1,5 @@
 using System.Net;
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 using AdSearch.Tests.Integration.Accounts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;

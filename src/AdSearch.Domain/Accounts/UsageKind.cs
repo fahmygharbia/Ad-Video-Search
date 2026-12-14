@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Accounts;
 
 /// <summary>What a counter counts. Searches and downloads carry separate allowances.</summary>
 public enum UsageKind

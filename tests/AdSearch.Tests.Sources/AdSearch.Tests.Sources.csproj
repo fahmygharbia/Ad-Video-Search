@@ -7,14 +7,10 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AdSearch.Domain\AdSearch.Domain.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Sources.Abstractions\AdSearch.Sources.Abstractions.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Sources.Meta\AdSearch.Sources.Meta.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Sources.Google\AdSearch.Sources.Google.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Sources.TikTok\AdSearch.Sources.TikTok.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Sources.Testing\AdSearch.Sources.Testing.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Browser\AdSearch.Browser.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Application\AdSearch.Application.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Infrastructure\AdSearch.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\AdSearch.BrowserHost\AdSearch.BrowserHost.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Relay\AdSearch.Relay.csproj" />
+    <ProjectReference Include="..\AdSearch.Tests.Support\AdSearch.Tests.Support.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

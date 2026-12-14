@@ -11,21 +11,21 @@ namespace AdSearch.Tests.Architecture;
 /// </summary>
 public sealed class StateTransitionRuleTests
 {
-    private const string RelayAssembly = "AdSearch.Relay";
-    private const string StoreType = "AdSearch.Relay.DownloadJobStore";
+    private const string InfrastructureAssembly = "AdSearch.Infrastructure";
+    private const string StoreType = "AdSearch.Infrastructure.Relay.DownloadJobStore";
     private const string Mutator = "TryApplyState";
 
     [Fact]
     public void Only_the_job_store_may_apply_a_state_change()
     {
-        var relay = ProductionAssemblies
+        var infrastructure = ProductionAssemblies
             .Files()
             .Single(file => string.Equals(
                 Path.GetFileNameWithoutExtension(file),
-                RelayAssembly,
+                InfrastructureAssembly,
                 StringComparison.Ordinal));
 
-        using var assembly = AssemblyDefinition.ReadAssembly(relay);
+        using var assembly = AssemblyDefinition.ReadAssembly(infrastructure);
 
         var found = assembly.MainModule.Types
             .SelectMany(Flatten)
@@ -36,7 +36,7 @@ public sealed class StateTransitionRuleTests
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.True(found.Length > 0, $"no call to {Mutator} found in {relay}");
+        Assert.True(found.Length > 0, $"no call to {Mutator} found in {infrastructure}");
 
         var callers = found;
         Assert.All(callers, caller => Assert.StartsWith(StoreType + ".", caller, StringComparison.Ordinal));

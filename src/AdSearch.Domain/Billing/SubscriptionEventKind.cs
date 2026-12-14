@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Billing;
 
 /// <summary>
 /// What happened to a subscription. Every change is one of these, recorded with who made it and

@@ -1,3 +1,4 @@
+using AdSearch.Domain.Accounts;
 using System.ComponentModel.DataAnnotations;
 using AdSearch.Application.Accounts;
 using AdSearch.Domain;

@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Accounts;
 
 /// <summary>
 /// The two windows a quota counter slides over (design 9.2: searches per hour, searches per day,

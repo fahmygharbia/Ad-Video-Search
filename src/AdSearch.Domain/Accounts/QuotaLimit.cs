@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Accounts;
 
 /// <summary>
 /// The limits a signed-in user can hit (design 7.3, PRD 10.2). The value names what stopped the

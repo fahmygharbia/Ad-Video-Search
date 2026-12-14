@@ -1,12 +1,14 @@
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Sources;
 using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using AdSearch.Domain;
-using AdSearch.Sources.Abstractions;
-using AdSearch.Sources.Google;
-using AdSearch.Sources.Meta;
-using AdSearch.Sources.Testing;
+using AdSearch.Application.Ports;
+using AdSearch.Infrastructure.Sources.Google;
+using AdSearch.Infrastructure.Sources.Meta;
+using AdSearch.Tests.Support;
 using AdSearch.Tests.Sources.Support;
 
 namespace AdSearch.Tests.Sources;
@@ -23,7 +25,7 @@ public sealed class GoogleAdapterContractTests
     private static readonly Fixture Suggestions = Fixtures.Load("keyword-nike-suggestions");
 
     /// <summary>Every adapter in the solution must appear here, which is what replaces M0's guard.</summary>
-    public static IReadOnlyList<Type> CoveredAdapters { get; } = [typeof(GoogleAdapter), typeof(MetaAdapter), typeof(AdSearch.Sources.TikTok.TikTokAdapter)];
+    public static IReadOnlyList<Type> CoveredAdapters { get; } = [typeof(GoogleAdapter), typeof(MetaAdapter), typeof(AdSearch.Infrastructure.Sources.TikTok.TikTokAdapter)];
 
     [Fact]
     public async Task Declares_capabilities_truthfully()
@@ -314,15 +316,11 @@ public sealed class GoogleAdapterContractTests
     [Fact]
     public void Every_adapter_ships_with_its_contract_suite()
     {
-        var adapters = new[]
-        {
-            typeof(GoogleAdapter).Assembly,
-            Assembly.Load("AdSearch.Sources.Meta"),
-            Assembly.Load("AdSearch.Sources.TikTok"),
-        }
-        .SelectMany(assembly => assembly.GetTypes())
-        .Where(type => !type.IsAbstract && typeof(IAdSourceAdapter).IsAssignableFrom(type))
-        .ToArray();
+        // Every adapter now lives in the infrastructure assembly, so one scan reaches all three.
+        var adapters = typeof(GoogleAdapter).Assembly
+            .GetTypes()
+            .Where(type => !type.IsAbstract && typeof(IAdSourceAdapter).IsAssignableFrom(type))
+            .ToArray();
 
         Assert.All(adapters, adapter => Assert.Contains(adapter, CoveredAdapters));
     }

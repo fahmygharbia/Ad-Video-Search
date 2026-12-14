@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AdSearch.Domain\AdSearch.Domain.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Relay\AdSearch.Relay.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Infrastructure\AdSearch.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

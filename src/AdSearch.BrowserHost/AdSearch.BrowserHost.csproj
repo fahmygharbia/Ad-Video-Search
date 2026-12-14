@@ -3,6 +3,6 @@
     <RootNamespace>AdSearch.BrowserHost</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\AdSearch.Browser\AdSearch.Browser.csproj" />
+    <ProjectReference Include="..\AdSearch.Infrastructure\AdSearch.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

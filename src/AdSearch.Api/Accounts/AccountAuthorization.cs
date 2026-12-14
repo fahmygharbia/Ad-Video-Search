@@ -1,5 +1,7 @@
+using AdSearch.Application.Common;
 using AdSearch.Application;
 using AdSearch.Application.Accounts;
+using AdSearch.Domain.Accounts;
 using AdSearch.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;

@@ -1,7 +1,9 @@
 using AdSearch.Application.Search;
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Sources;
 using AdSearch.Domain;
-using AdSearch.Relay;
-using AdSearch.Sources.Abstractions;
+using AdSearch.Infrastructure.Relay;
+using AdSearch.Application.Ports;
 
 namespace AdSearch.Api;
 

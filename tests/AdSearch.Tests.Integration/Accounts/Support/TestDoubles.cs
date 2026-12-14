@@ -1,7 +1,9 @@
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Sources;
 using System.Net;
 using System.Runtime.CompilerServices;
 using AdSearch.Domain;
-using AdSearch.Sources.Abstractions;
+using AdSearch.Application.Ports;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 

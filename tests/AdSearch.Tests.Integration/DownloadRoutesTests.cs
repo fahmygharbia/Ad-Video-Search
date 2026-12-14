@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 using AdSearch.Tests.Integration.Accounts;
 using Microsoft.Extensions.DependencyInjection;
 

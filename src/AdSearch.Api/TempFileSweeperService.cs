@@ -1,4 +1,4 @@
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace AdSearch.Api;

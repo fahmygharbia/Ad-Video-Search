@@ -1,6 +1,9 @@
+using AdSearch.Application.Common;
 using AdSearch.Application;
 using AdSearch.Application.Accounts;
 using AdSearch.Application.Billing;
+using AdSearch.Domain.Accounts;
+using AdSearch.Domain.Billing;
 using AdSearch.Domain;
 
 namespace AdSearch.Api.Accounts;

@@ -1,10 +1,12 @@
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Sources;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using AdSearch.Domain;
-using AdSearch.Sources.Abstractions;
-using AdSearch.Sources.Testing;
-using AdSearch.Sources.TikTok;
+using AdSearch.Application.Ports;
+using AdSearch.Tests.Support;
+using AdSearch.Infrastructure.Sources.TikTok;
 using AdSearch.Tests.Sources.Support;
 
 namespace AdSearch.Tests.Sources;

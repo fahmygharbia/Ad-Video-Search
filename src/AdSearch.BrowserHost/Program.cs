@@ -1,5 +1,5 @@
 using System.Net;
-using AdSearch.Browser;
+using AdSearch.Infrastructure.Browser;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -10,7 +10,7 @@ internal sealed record Fixture(string RequestForm, string ResponseBody);
 
 internal static class Fixtures
 {
-    private const string Root = "fixtures/google/transparency-center/EG";
+    private const string Root = "tests/Fixtures/google/transparency-center/EG";
 
     public static Fixture Load(string name)
     {

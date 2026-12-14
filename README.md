@@ -90,7 +90,7 @@ dotnet run --project src/AdSearch.Api
 In a second PowerShell window, from the repository root:
 
 ```powershell
-cd web
+cd frontend
 npm ci
 npm start
 ```
@@ -128,7 +128,7 @@ export ConnectionStrings__Accounts="Host=127.0.0.1;Port=5432;Database=adsearch;U
 dotnet run --project src/AdSearch.Api
 ```
 
-and in a second terminal `cd web && npm ci && npm start`, then open <http://localhost:4200>.
+and in a second terminal `cd frontend && npm ci && npm start`, then open <http://localhost:4200>.
 
 ### What running it this way was checked against
 
@@ -176,28 +176,25 @@ they use runs in CI on every push, along with the Postgres one: both engines run
 
 ## How the code is arranged
 
-Twelve projects and one web app. The dependency rules are data rather than convention:
+Four layers, two hosts and one Angular app. There is one project per layer, and inside a layer the
+responsibility is the folder: the namespace matches the folder, and a test says so. The dependency
+rules are data rather than convention:
 `tests/AdSearch.Tests.Architecture/TestSupport/DesignDependencyRules.cs` is the single statement of
-what each project may reference, and two tests check it, one against the project files and one
-against the compiled assemblies.
+what each project may reference, two tests check it, one against the project files and one against
+the compiled assemblies, and `LayeringTests.cs` states the same rules again against the assemblies
+themselves.
 
 | Project | Role |
 | --- | --- |
-| `src/AdSearch.Domain` | The cards, the search outcome, the capability map, the filters, the quota and account rules. References nothing. |
-| `src/AdSearch.Sources.Abstractions` | The adapter contract, the shared HTTP fetcher and its per-source daily ceiling. |
-| `src/AdSearch.Sources.Google` | The Transparency Center adapter: the URL builder, the parser and the card mapper. |
-| `src/AdSearch.Sources.Meta` | The Ad Library adapter: the relay-JSON brace matcher, the card mapper and the media index. |
-| `src/AdSearch.Sources.TikTok` | The Creative Center adapter: the signature, the parser and the media descriptor. |
-| `src/AdSearch.Browser` | The Playwright driver, the pool, the session and process lifecycle, the resource blocking, the RSS watchdog and the challenge handling. |
-| `src/AdSearch.BrowserHost` | The loopback worker process that owns Chrome: `POST /sessions`, `POST /sessions/{id}/fetch`, `DELETE /sessions/{id}`, `GET /pool`. |
-| `src/AdSearch.Application` | The search and download use cases. |
-| `src/AdSearch.Infrastructure` | Accounts, sessions, quotas and the provider choice. Identity and EF Core live here and nowhere else. |
+| `src/AdSearch.Domain` | The rules and nothing else: `Ads/` the cards, the capability map and the filters, `Sources/` the source identity and its rate profile, `Jobs/` the batch and download state machines, `Accounts/` and `Billing/` the quota, plan and subscription rules. References nothing. |
+| `src/AdSearch.Application` | The use cases and the ports they need: `Search/`, `Accounts/`, `Billing/`, `Ports/` (the adapter contract, the fetcher contract and the types they exchange) and `Common/`. References Domain only. |
+| `src/AdSearch.Infrastructure` | Every technology the product uses, one folder per responsibility: `Accounts/` (Identity and EF Core, and nowhere else), `Search/` (the HTTP fetcher and the cache), `Browser/` (the Playwright driver, the pool, the session and process lifecycle, the resource blocking, the RSS watchdog and the challenge handling), `Relay/` (the temporary file a download passes through, its sweeper and the streaming zip) and `Sources/` (the Google, Meta and TikTok adapters, one folder each). |
 | `src/AdSearch.Infrastructure.Migrations.SqlServer` | The SQL Server migration set, alone in its own assembly so it cannot be applied to the wrong database. |
 | `src/AdSearch.Infrastructure.Migrations.Postgres` | The Postgres migration set, kept the same way. |
-| `src/AdSearch.Relay` | The temporary file a download passes through, its sweeper, and the streaming zip. |
 | `src/AdSearch.Api` | The composition root and the routes. |
-| `src/AdSearch.Sources.Testing` | The fakes and fixtures the tests share. |
-| `web/` | The Angular 20 screen: the landing page, the tool, the three languages and the theme. |
+| `src/AdSearch.BrowserHost` | The loopback worker process that owns Chrome: `POST /sessions`, `POST /sessions/{id}/fetch`, `DELETE /sessions/{id}`, `GET /pool`. |
+| `frontend/` | The Angular 20 screen: the landing page, the tool, the three languages and the theme. |
+| `tests/` | One project per concern: `Unit`, `Sources`, `Relay`, `Integration`, `Architecture`, and `Support`, the fakes the other test projects share. `tests/Fixtures/` holds the captured responses they read. |
 
 ## Configuration
 
@@ -240,7 +237,7 @@ check nobody can fail is a check nobody reads.
 | `license-checker-rseidelsohn` | **gates** | Copyleft (GPL, AGPL, LGPL) in production npm dependencies. |
 | `npm run build` | **gates** | The Angular production build. |
 | `npm run test:ci` | **gates** | The screen's one example test, headless Chrome. |
-| gitleaks | **gates** | Committed secrets. `.gitleaks.toml` allowlists exactly one rule on two paths: `generic-api-key` under `fixtures/` (2 MB of captured third-party HTML) and under `tests/` (constants like `DefaultPassword`). A provider token or a private key still fails there, which was tested by planting one. |
+| gitleaks | **gates** | Committed secrets. `.gitleaks.toml` allowlists exactly one rule on two paths: `generic-api-key` under `tests/Fixtures/` (2 MB of captured third-party HTML) and under `tests/` (constants like `DefaultPassword`). A provider token or a private key still fails there, which was tested by planting one. |
 | hadolint | **gates** | Both Dockerfiles, at warning level. Its info rules are style notes. |
 | trivy (filesystem) | **gates** | Known vulnerabilities, secrets and Docker/compose misconfiguration at HIGH and CRITICAL. |
 | trivy (API image) | **gates** | The same, on the image that would ship, ignoring findings with no fix available. |
@@ -253,7 +250,7 @@ check nobody can fail is a check nobody reads.
 ```bash
 dotnet build AdSearch.slnx
 dotnet test AdSearch.slnx           # the 55 account tests need Postgres, see the M6 section
-cd web && npm ci && npm run build && npm run test:ci
+cd frontend && npm ci && npm run build && npm run test:ci
 ```
 
 The test runner is Microsoft.Testing.Platform, opted into through `global.json`.
@@ -548,7 +545,7 @@ is a worse download than the file itself.
 
 ## M4: the search interface
 
-The Angular app in `web/` is the product now, not a shell. It talks to the API this tree already
+The Angular app in `frontend/` is the product now, not a shell. It talks to the API this tree already
 had, and to four routes that M4 added because the screen needed them.
 
 | What the buyer sees | Where it comes from |
@@ -556,7 +553,7 @@ had, and to four routes that M4 added because the screen needed them.
 | Keyword, country, one run window in the header, platform toggles that say whether a source covers the chosen country | `POST /api/search`; the toggles and their sentences come from `GET /api/sources` |
 | Four numbers first: ads fetched, downloadable, shown after filters, and Meta's own count with "one page only" | the `SearchOutcome` totals plus the Meta capability's `supportsPaging = false` |
 | One card per ad, fields rendered from the capability map | `AdCardDto`; a field a source never carries reads "No duration on Meta", one it carries sometimes reads "No duration on this ad" |
-| The ten PRD 5.3 filters, each tagged "with search" or "after fetch" | `web/src/app/core/filters.ts`, rendered from a definition array |
+| The ten PRD 5.3 filters, each tagged "with search" or "after fetch" | `frontend/src/app/core/filters.ts`, rendered from a definition array |
 | Multi-select, per-item progress, queue panel, batch summary | `POST /api/downloads` then a streaming `GET`, with `GET /api/downloads/{id}/{token}/status` polled for the relay's byte count |
 | Thumbnails | `GET /api/thumb`, a host-allowlisted proxy, so the browser never contacts a platform CDN (PRD 5.2, 5.5) |
 
@@ -594,10 +591,10 @@ had, and to four routes that M4 added because the screen needed them.
 # the browser host, then the API, then the app
 dotnet run --project src/AdSearch.BrowserHost
 ASPNETCORE_URLS=http://127.0.0.1:5210 dotnet run --project src/AdSearch.Api
-cd web && npm install && npm start        # port 4200, /api proxied to 5210
+cd frontend && npm install && npm start        # port 4200, /api proxied to 5210
 ```
 
-`web/proxy.conf.json` points the dev server at port 5210. The first `npm install` is the only step
+`frontend/proxy.conf.json` points the dev server at port 5210. The first `npm install` is the only step
 that needs the network; after that `npm start` and `npm run build` are offline.
 
 ## M2: the Meta source and the browser host
@@ -609,10 +606,10 @@ document's relay JSON. Nothing beyond M2 is here: no TikTok, no batch download, 
 
 | Path | What it is |
 | --- | --- |
-| `src/AdSearch.Browser` | The pool, the session and process lifecycle, the Playwright driver, the resource blocking, the challenge handling, the RSS watchdog, the lease registry, and the client the adapter uses to reach the host. |
+| `src/AdSearch.Infrastructure/Browser` | The pool, the session and process lifecycle, the Playwright driver, the resource blocking, the challenge handling, the RSS watchdog, the lease registry, and the client the adapter uses to reach the host. |
 | `src/AdSearch.BrowserHost` | The worker process that owns Chrome: `POST /sessions` leases a session, `POST /sessions/{id}/fetch` returns one document's HTML, `DELETE /sessions/{id}` gives it back, `GET /pool` and `GET /health` report state. Loopback only. |
-| `src/AdSearch.Sources.Meta` | `MetaEndpoints` (the only place the host name appears), the URL builder, the relay-JSON brace matcher and parser, the country/query echo reader, the card mapper, the media index and the adapter. |
-| `fixtures/meta/ad-library/EG/` | The real 1.98 MB document, the real 481-byte 403 challenge, one real 969 KB mp4, and `capture.json` describing each. |
+| `src/AdSearch.Infrastructure/Sources/Meta` | `MetaEndpoints` (the only place the host name appears), the URL builder, the relay-JSON brace matcher and parser, the country/query echo reader, the card mapper, the media index and the adapter. |
+| `tests/Fixtures/meta/ad-library/EG/` | The real 1.98 MB document, the real 481-byte 403 challenge, one real 969 KB mp4, and `capture.json` describing each. |
 
 ### The lifecycle the design specifies
 
@@ -702,12 +699,12 @@ it counts running processes only; the test asserts the host's profile has none a
 
 | Path | What it is |
 | --- | --- |
-| `src/AdSearch.Sources.Google` | The adapter: `f.req` body builder, page-token pager, response parser, thumbnail-fragment reader, `GoogleEndpoints` constants and the measured geo criteria ids. |
+| `src/AdSearch.Infrastructure/Sources/Google` | The adapter: `f.req` body builder, page-token pager, response parser, thumbnail-fragment reader, `GoogleEndpoints` constants and the measured geo criteria ids. |
 | `src/AdSearch.Application/Search` | The pipeline: validation, quota, cache with single-flight, fan-out with a per-source deadline, partial results, dedupe and ordering, and the outcome type that says what happened to each source. |
-| `src/AdSearch.Relay` | The only code that touches the file system: the temp file, Range resume, the deletion triggers, the audit trail, the byte caps. |
+| `src/AdSearch.Infrastructure/Relay` | The only code that touches the file system: the temp file, Range resume, the deletion triggers, the audit trail, the byte caps. |
 | `src/AdSearch.Infrastructure` | The shared upstream fetcher (token bucket, daily ceiling, per-source timeout) and the in-process search cache. |
 | `src/AdSearch.Api` | `POST /api/search`, `GET /api/sources`, and the download routes; readiness waits for the startup sweep. |
-| `fixtures/` | Real captured responses, and one real thumbnail, with their capture notes. |
+| `tests/Fixtures/` | Real captured responses, and one real thumbnail, with their capture notes. |
 
 ## What the measurements changed
 
@@ -747,8 +744,8 @@ and the worst metadata (no run dates, no ad id, the advertiser name empty on mos
 
 | Path | What it is |
 | --- | --- |
-| `src/AdSearch.Sources.TikTok` | `TikTokEndpoints` (the only place the host and its parameters appear), the signature and its salt provider, the bundle and salt readers, the top-ads parser, the card mapper, the media index and the adapter. |
-| `fixtures/tiktok/creative-center/` | Real captured answers with the request URL beside each body, the real 1.4 KB script excerpt that carries the salt, one real 728 KB 720p mp4, and `capture.json` describing every one. |
+| `src/AdSearch.Infrastructure/Sources/TikTok` | `TikTokEndpoints` (the only place the host and its parameters appear), the signature and its salt provider, the bundle and salt readers, the top-ads parser, the card mapper, the media index and the adapter. |
+| `tests/Fixtures/tiktok/creative-center/` | Real captured answers with the request URL beside each body, the real 1.4 KB script excerpt that carries the salt, one real 728 KB 720p mp4, and `capture.json` describing every one. |
 
 ### The signature, and what happens when it stops working
 
@@ -815,7 +812,7 @@ test asserts that Egypt raises `NotSupported`. The measurement does not support 
 `country_code=EG` answers code 0 with real records (1 for `coffee`, 48 for an empty keyword), while
 an invalid code answers code 0 with none, so the filter is applied rather than ignored. Whether
 Egypt should be offered is a product decision, not an engineering one, so the declared coverage is
-unchanged and the evidence sits in `fixtures/tiktok/creative-center/EG/`.
+unchanged and the evidence sits in `tests/Fixtures/tiktok/creative-center/EG/`.
 
 ### Running the TikTok tests
 

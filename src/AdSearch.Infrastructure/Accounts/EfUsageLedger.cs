@@ -1,4 +1,5 @@
 using AdSearch.Application.Accounts;
+using AdSearch.Domain.Accounts;
 using AdSearch.Domain;
 using Microsoft.EntityFrameworkCore;
 

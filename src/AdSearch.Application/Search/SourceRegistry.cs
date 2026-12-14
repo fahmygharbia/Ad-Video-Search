@@ -1,5 +1,6 @@
+using AdSearch.Domain.Sources;
 using AdSearch.Domain;
-using AdSearch.Sources.Abstractions;
+using AdSearch.Application.Ports;
 
 namespace AdSearch.Application.Search;
 

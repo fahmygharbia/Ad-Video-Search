@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Accounts;
 
 /// <summary>
 /// Whether a request may run. A refusal always names the limit, the cap it hit and when the

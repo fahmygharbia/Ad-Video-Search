@@ -6,12 +6,6 @@
     <ProjectReference Include="..\AdSearch.Domain\AdSearch.Domain.csproj" />
     <ProjectReference Include="..\AdSearch.Application\AdSearch.Application.csproj" />
     <ProjectReference Include="..\AdSearch.Infrastructure\AdSearch.Infrastructure.csproj" />
-    <ProjectReference Include="..\AdSearch.Relay\AdSearch.Relay.csproj" />
-    <ProjectReference Include="..\AdSearch.Sources.Abstractions\AdSearch.Sources.Abstractions.csproj" />
-    <ProjectReference Include="..\AdSearch.Sources.Google\AdSearch.Sources.Google.csproj" />
-    <ProjectReference Include="..\AdSearch.Sources.Meta\AdSearch.Sources.Meta.csproj" />
-    <ProjectReference Include="..\AdSearch.Sources.TikTok\AdSearch.Sources.TikTok.csproj" />
-    <ProjectReference Include="..\AdSearch.Browser\AdSearch.Browser.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Both migration sets ship with the host, because the engine is a setting rather than a build.

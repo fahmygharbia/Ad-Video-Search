@@ -1,8 +1,12 @@
 using AdSearch.Api.Accounts;
+using AdSearch.Application.Common;
 using AdSearch.Application;
 using AdSearch.Application.Accounts;
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Jobs;
+using AdSearch.Domain.Sources;
 using AdSearch.Domain;
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 using Microsoft.AspNetCore.Http.Features;
 
 namespace AdSearch.Api;

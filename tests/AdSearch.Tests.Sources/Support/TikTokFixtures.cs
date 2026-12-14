@@ -13,7 +13,7 @@ internal sealed record TikTokFixture(string Name, Uri RequestUrl, string Respons
 /// </summary>
 internal static class TikTokFixtures
 {
-    private const string Root = "fixtures/tiktok/creative-center";
+    private const string Root = "tests/Fixtures/tiktok/creative-center";
 
     /// <summary>The recorded page size ceiling the capture proved: 20 records, and 25 refused.</summary>
     public const string CoffeeSaudiArabia = "SA/coffee-page1";

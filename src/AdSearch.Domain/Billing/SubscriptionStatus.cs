@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Billing;
 
 /// <summary>
 /// Where a subscription stands. <see cref="Lapsed"/> is the state the system reaches on its own when

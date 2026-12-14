@@ -1,6 +1,6 @@
-using AdSearch.Sources.Google;
-using AdSearch.Sources.Meta;
-using AdSearch.Sources.TikTok;
+using AdSearch.Infrastructure.Sources.Google;
+using AdSearch.Infrastructure.Sources.Meta;
+using AdSearch.Infrastructure.Sources.TikTok;
 
 namespace AdSearch.Api;
 

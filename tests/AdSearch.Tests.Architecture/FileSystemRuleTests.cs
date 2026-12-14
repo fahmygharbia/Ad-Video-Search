@@ -3,23 +3,23 @@ using AdSearch.Tests.Architecture.TestSupport;
 namespace AdSearch.Tests.Architecture;
 
 /// <summary>
-/// Design section 3.2: System.IO.File may only appear inside AdSearch.Relay. This is what makes
-/// the deletion contract provable rather than aspirational.
+/// Design section 3.2: System.IO.File may only appear inside the relay. This is what makes the
+/// deletion contract provable rather than aspirational, and it survives the relay moving into the
+/// infrastructure layer as a folder: the rule is the namespace, not the assembly.
 /// </summary>
 public sealed class FileSystemRuleTests
 {
-    private const string RelayAssembly = "AdSearch.Relay";
+    private const string RelayNamespace = "AdSearch.Infrastructure.Relay.";
 
     [Fact]
     public void Only_the_relay_touches_the_file_system()
     {
         var violations = ProductionAssemblies
             .Files()
-            .Where(file => !string.Equals(
-                System.IO.Path.GetFileNameWithoutExtension(file), RelayAssembly, StringComparison.Ordinal))
             .SelectMany(file => FileSystemUsageScanner
                 .FindViolations(file)
-                .Select(method => $"{System.IO.Path.GetFileNameWithoutExtension(file)}: {method}"))
+                .Where(method => !method.StartsWith(RelayNamespace, StringComparison.Ordinal))
+                .Select(method => $"{Path.GetFileNameWithoutExtension(file)}: {method}"))
             .ToArray();
 
         Assert.True(

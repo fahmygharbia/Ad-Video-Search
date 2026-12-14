@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Billing;
 
 /// <summary>
 /// Who a subscription change came from. <see cref="PaymentProvider"/> exists before any provider

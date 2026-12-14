@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 
 namespace AdSearch.Tests.Relay;
 

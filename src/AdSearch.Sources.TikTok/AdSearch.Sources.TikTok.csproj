@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <RootNamespace>AdSearch.Sources.TikTok</RootNamespace>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\AdSearch.Sources.Abstractions\AdSearch.Sources.Abstractions.csproj" />
-    <ProjectReference Include="..\AdSearch.Domain\AdSearch.Domain.csproj" />
-  </ItemGroup>
-</Project>

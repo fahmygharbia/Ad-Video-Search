@@ -1,3 +1,4 @@
+using AdSearch.Domain.Billing;
 using System.ComponentModel.DataAnnotations;
 using AdSearch.Application.Billing;
 using AdSearch.Domain;

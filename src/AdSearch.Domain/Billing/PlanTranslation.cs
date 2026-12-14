@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Billing;
 
 /// <summary>
 /// A plan's name and description in one language. The product ships in Arabic, English and Spanish,

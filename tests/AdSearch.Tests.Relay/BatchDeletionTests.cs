@@ -1,6 +1,7 @@
+using AdSearch.Domain.Jobs;
 using System.Diagnostics;
 using AdSearch.Domain;
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 using AdSearch.Tests.Relay.Support;
 
 namespace AdSearch.Tests.Relay;

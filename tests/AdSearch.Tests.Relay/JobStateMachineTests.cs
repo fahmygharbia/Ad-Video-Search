@@ -1,3 +1,4 @@
+using AdSearch.Domain.Jobs;
 using AdSearch.Domain;
 
 namespace AdSearch.Tests.Relay;

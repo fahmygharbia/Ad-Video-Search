@@ -1,4 +1,4 @@
-using AdSearch.Browser;
+using AdSearch.Infrastructure.Browser;
 
 /// <summary>
 /// The host's own lifecycle (design 5.2): start the RSS watchdog, take back sessions a dead client

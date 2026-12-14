@@ -1,17 +1,16 @@
 namespace AdSearch.Tests.Architecture.TestSupport;
 
 /// <summary>
-/// Design section 3.2 as data: for each project, the only projects it may reference. This table
-/// is the single statement of the dependency rules; both the project-file test and the compiled
-/// assembly test read it.
+/// The layering as data: for each project, the only projects it may reference. This table is the
+/// single statement of the dependency rules; both the project-file test and the compiled assembly
+/// test read it.
 /// </summary>
 /// <remarks>
-/// Two entries are wider than design 3.2's diagram, for one reason each, and both were forced by
-/// the code rather than chosen:
-/// AdSearch.Infrastructure may reference AdSearch.Sources.Abstractions, because the shared fetcher
-/// implements an interface the adapters have to call, and an adapter may not reference Application.
-/// AdSearch.Api may reference AdSearch.Sources.Abstractions for the same registration line: the
-/// composition root registers adapters by their contract type.
+/// One project per layer, plus the two hosts the product needs: the API and the loopback worker
+/// that owns Chrome. Infrastructure holds the adapters, split into folders by responsibility
+/// (Accounts, Search, Browser, Relay, Sources), and it is the only layer allowed to reach a
+/// technology. Application holds the ports those adapters implement, so nothing above it names a
+/// technology.
 /// </remarks>
 internal static class DesignDependencyRules
 {
@@ -19,31 +18,20 @@ internal static class DesignDependencyRules
         new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             ["AdSearch.Domain"] = [],
-            ["AdSearch.Browser"] = [],
-            ["AdSearch.Sources.Abstractions"] = ["AdSearch.Domain"],
-            ["AdSearch.Sources.Meta"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions", "AdSearch.Browser"],
-            ["AdSearch.Sources.Google"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions"],
-            ["AdSearch.Sources.TikTok"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions"],
-            ["AdSearch.Sources.Testing"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions", "AdSearch.Browser"],
-            ["AdSearch.Application"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions"],
-            ["AdSearch.Infrastructure"] = ["AdSearch.Domain", "AdSearch.Application", "AdSearch.Sources.Abstractions"],
+            ["AdSearch.Application"] = ["AdSearch.Domain"],
+            ["AdSearch.Infrastructure"] = ["AdSearch.Domain", "AdSearch.Application"],
             // One migration set per engine. They reference the context and nothing else, so a
             // migration cannot reach into the application layer or the API.
             ["AdSearch.Infrastructure.Migrations.Postgres"] = ["AdSearch.Infrastructure"],
             ["AdSearch.Infrastructure.Migrations.SqlServer"] = ["AdSearch.Infrastructure"],
-            ["AdSearch.Relay"] = ["AdSearch.Domain"],
-            ["AdSearch.BrowserHost"] = ["AdSearch.Browser"],
+            // The worker host runs the browser adapters, so it sits above Infrastructure like any
+            // other host and knows nothing of the API.
+            ["AdSearch.BrowserHost"] = ["AdSearch.Infrastructure"],
             ["AdSearch.Api"] =
             [
                 "AdSearch.Domain",
                 "AdSearch.Application",
                 "AdSearch.Infrastructure",
-                "AdSearch.Relay",
-                "AdSearch.Sources.Abstractions",
-                "AdSearch.Sources.Meta",
-                "AdSearch.Sources.Google",
-                "AdSearch.Sources.TikTok",
-                "AdSearch.Browser",
                 // The composition root carries both migration sets, because the engine is a setting
                 // rather than a build: EF loads the one the configured provider names.
                 "AdSearch.Infrastructure.Migrations.Postgres",
@@ -52,11 +40,15 @@ internal static class DesignDependencyRules
         };
 
     /// <summary>
-    /// Packages no source project may reference (design 3.2: no relay, EF Core, no cache).
+    /// Packages the source adapters may not reference: an adapter reads a platform and returns
+    /// cards, and it never stores anything or reaches a cache (design 3.2).
     /// </summary>
     internal static readonly string[] ForbiddenSourcePackages =
     [
         "Microsoft.EntityFrameworkCore",
+        "Microsoft.EntityFrameworkCore.Relational",
+        "Microsoft.EntityFrameworkCore.SqlServer",
+        "Npgsql.EntityFrameworkCore.PostgreSQL",
         "StackExchange.Redis",
         "Microsoft.Extensions.Caching.StackExchangeRedis",
     ];

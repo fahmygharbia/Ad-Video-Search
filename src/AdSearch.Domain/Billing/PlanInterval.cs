@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Billing;
 
 /// <summary>
 /// How often a plan is charged. Nothing is charged yet: the interval is part of the plan because a

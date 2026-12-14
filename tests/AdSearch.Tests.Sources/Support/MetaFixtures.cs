@@ -10,7 +10,7 @@ namespace AdSearch.Tests.Sources.Support;
 /// </summary>
 internal static class MetaFixtures
 {
-    private const string Root = "fixtures/meta/ad-library/EG";
+    private const string Root = "tests/Fixtures/meta/ad-library/EG";
 
     public static string RequestUrl { get; } =
         "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=EG&q=nike&search_type=keyword_unordered&media_type=video";

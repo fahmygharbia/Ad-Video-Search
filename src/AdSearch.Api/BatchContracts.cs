@@ -1,5 +1,7 @@
+using AdSearch.Domain.Jobs;
+using AdSearch.Domain.Sources;
 using AdSearch.Domain;
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 
 namespace AdSearch.Api;
 

@@ -53,7 +53,7 @@ services:
 
   web:
     build:
-      context: ./web
+      context: ./frontend
       dockerfile: Dockerfile
     depends_on:
       - api

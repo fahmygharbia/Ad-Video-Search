@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
-using AdSearch.Browser;
-using AdSearch.Sources.Meta;
+using AdSearch.Infrastructure.Browser;
+using AdSearch.Infrastructure.Sources.Meta;
 using AdSearch.Tests.Sources.Support;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;

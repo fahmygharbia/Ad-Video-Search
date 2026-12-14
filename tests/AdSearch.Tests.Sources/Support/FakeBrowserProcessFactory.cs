@@ -1,4 +1,4 @@
-using AdSearch.Browser;
+using AdSearch.Infrastructure.Browser;
 
 namespace AdSearch.Tests.Sources.Support;
 

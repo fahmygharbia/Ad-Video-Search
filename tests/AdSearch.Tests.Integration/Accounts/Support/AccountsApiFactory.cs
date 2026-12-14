@@ -1,6 +1,6 @@
 using AdSearch.Api.Accounts;
-using AdSearch.Sources.Abstractions;
-using AdSearch.Sources.Google;
+using AdSearch.Application.Ports;
+using AdSearch.Infrastructure.Sources.Google;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;

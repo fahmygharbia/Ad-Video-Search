@@ -1,6 +1,7 @@
+using AdSearch.Domain.Ads;
 using AdSearch.Domain;
-using AdSearch.Sources.Abstractions;
-using AdSearch.Sources.Google;
+using AdSearch.Application.Ports;
+using AdSearch.Infrastructure.Sources.Google;
 
 namespace AdSearch.Tests.Sources;
 

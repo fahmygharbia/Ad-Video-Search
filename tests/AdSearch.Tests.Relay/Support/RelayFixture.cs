@@ -1,5 +1,5 @@
 using AdSearch.Domain;
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 
 namespace AdSearch.Tests.Relay.Support;
 

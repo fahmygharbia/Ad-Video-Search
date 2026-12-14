@@ -1,3 +1,4 @@
+using AdSearch.Domain.Ads;
 using AdSearch.Domain;
 
 namespace AdSearch.Tests.Unit;

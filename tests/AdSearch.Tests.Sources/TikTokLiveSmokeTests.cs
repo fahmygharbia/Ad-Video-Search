@@ -1,8 +1,11 @@
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Jobs;
+using AdSearch.Domain.Sources;
 using System.Net.Http.Headers;
 using AdSearch.Domain;
-using AdSearch.Relay;
-using AdSearch.Sources.Abstractions;
-using AdSearch.Sources.TikTok;
+using AdSearch.Infrastructure.Relay;
+using AdSearch.Application.Ports;
+using AdSearch.Infrastructure.Sources.TikTok;
 
 namespace AdSearch.Tests.Sources;
 

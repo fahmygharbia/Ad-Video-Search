@@ -147,7 +147,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: web
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
 
@@ -156,7 +156,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install
         run: npm ci
@@ -191,7 +191,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # GATE. .gitleaks.toml allowlists one heuristic rule on fixtures/ and tests/ and nothing else;
+      # GATE. .gitleaks.toml allowlists one heuristic rule on tests/Fixtures/ and tests/ and nothing else;
       # a provider token or a private key anywhere, including there, still fails.
       - name: gitleaks
         run: |
@@ -203,7 +203,7 @@ jobs:
         run: |
           curl -sSL https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64 -o /tmp/hadolint
           chmod +x /tmp/hadolint
-          /tmp/hadolint --failure-threshold warning Dockerfile web/Dockerfile
+          /tmp/hadolint --failure-threshold warning Dockerfile frontend/Dockerfile
 
       # GATE. Known vulnerabilities, committed secrets and Dockerfile/compose misconfiguration, at
       # HIGH and CRITICAL only, because a MEDIUM gate on a fresh tree is a gate nobody keeps green.

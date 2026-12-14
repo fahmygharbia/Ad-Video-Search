@@ -1,3 +1,5 @@
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Sources;
 using AdSearch.Domain;
 
 namespace AdSearch.Application.Search;

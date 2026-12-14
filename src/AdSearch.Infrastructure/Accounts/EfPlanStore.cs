@@ -1,3 +1,4 @@
+using AdSearch.Domain.Billing;
 using System.Text.Json;
 using AdSearch.Application.Billing;
 using AdSearch.Domain;

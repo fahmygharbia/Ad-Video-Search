@@ -1,3 +1,5 @@
+using AdSearch.Application.Common;
+using AdSearch.Domain.Accounts;
 using System.Globalization;
 using AdSearch.Domain;
 

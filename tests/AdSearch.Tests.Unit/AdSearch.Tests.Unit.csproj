@@ -9,7 +9,6 @@
     <ProjectReference Include="..\..\src\AdSearch.Domain\AdSearch.Domain.csproj" />
     <ProjectReference Include="..\..\src\AdSearch.Application\AdSearch.Application.csproj" />
     <ProjectReference Include="..\..\src\AdSearch.Infrastructure\AdSearch.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\AdSearch.Sources.Abstractions\AdSearch.Sources.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

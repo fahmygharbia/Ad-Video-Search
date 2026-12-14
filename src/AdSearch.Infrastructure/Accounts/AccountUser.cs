@@ -1,3 +1,4 @@
+using AdSearch.Domain.Accounts;
 using AdSearch.Domain;
 using Microsoft.AspNetCore.Identity;
 

@@ -1,3 +1,5 @@
+using AdSearch.Application.Common;
+using AdSearch.Domain.Accounts;
 using System.Globalization;
 using AdSearch.Application;
 using AdSearch.Application.Search;
@@ -62,7 +64,7 @@ internal static class Problems
     }
 
     /// <summary>A quota refusal, which is a problem document like every other refusal.</summary>
-    public static IResult Quota(HttpContext http, Domain.QuotaDecision decision, int? requested = null)
+    public static IResult Quota(HttpContext http, Domain.Accounts.QuotaDecision decision, int? requested = null)
     {
         ArgumentNullException.ThrowIfNull(http);
 

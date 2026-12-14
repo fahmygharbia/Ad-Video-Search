@@ -1,11 +1,14 @@
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Jobs;
+using AdSearch.Domain.Sources;
 using System.Net;
 using System.Net.Http.Headers;
-using AdSearch.Browser;
+using AdSearch.Infrastructure.Browser;
 using AdSearch.Domain;
-using AdSearch.Relay;
-using AdSearch.Sources.Abstractions;
-using AdSearch.Sources.Meta;
-using AdSearch.Sources.Testing;
+using AdSearch.Infrastructure.Relay;
+using AdSearch.Application.Ports;
+using AdSearch.Infrastructure.Sources.Meta;
+using AdSearch.Tests.Support;
 using AdSearch.Tests.Sources.Support;
 
 namespace AdSearch.Tests.Sources;

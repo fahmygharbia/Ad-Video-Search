@@ -1,8 +1,9 @@
+using AdSearch.Domain.Sources;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Headers;
 using AdSearch.Domain;
-using AdSearch.Sources.Abstractions;
+using AdSearch.Application.Ports;
 
 namespace AdSearch.Infrastructure;
 

@@ -1,8 +1,10 @@
+using AdSearch.Domain.Ads;
+using AdSearch.Domain.Sources;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using AdSearch.Domain;
-using AdSearch.Relay;
+using AdSearch.Infrastructure.Relay;
 
 namespace AdSearch.Tests.Relay.Support;
 

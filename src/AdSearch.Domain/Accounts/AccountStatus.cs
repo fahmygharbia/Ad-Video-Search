@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Accounts;
 
 /// <summary>
 /// Whether an account may use the product (design 13, M6 "admin suspend"). A suspended account

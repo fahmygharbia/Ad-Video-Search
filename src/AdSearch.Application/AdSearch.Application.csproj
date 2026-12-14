@@ -4,6 +4,5 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\AdSearch.Domain\AdSearch.Domain.csproj" />
-    <ProjectReference Include="..\AdSearch.Sources.Abstractions\AdSearch.Sources.Abstractions.csproj" />
   </ItemGroup>
 </Project>

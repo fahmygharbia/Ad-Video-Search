@@ -1,4 +1,5 @@
 using AdSearch.Application.Billing;
+using AdSearch.Domain.Billing;
 using AdSearch.Domain;
 
 namespace AdSearch.Tests.Unit.Accounts;

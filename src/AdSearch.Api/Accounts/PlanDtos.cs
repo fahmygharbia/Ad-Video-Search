@@ -1,5 +1,6 @@
 using AdSearch.Application.Accounts;
 using AdSearch.Application.Billing;
+using AdSearch.Domain.Billing;
 using AdSearch.Domain;
 
 namespace AdSearch.Api.Accounts;

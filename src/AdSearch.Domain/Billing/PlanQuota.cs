@@ -1,4 +1,4 @@
-namespace AdSearch.Domain;
+namespace AdSearch.Domain.Billing;
 
 /// <summary>
 /// What a plan grants: the three counters the quota gate enforces. A plan is the only place these

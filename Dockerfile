@@ -8,12 +8,6 @@ COPY global.json Directory.Build.props Directory.Packages.props AdSearch.slnx ./
 COPY src/AdSearch.Domain/AdSearch.Domain.csproj src/AdSearch.Domain/
 COPY src/AdSearch.Application/AdSearch.Application.csproj src/AdSearch.Application/
 COPY src/AdSearch.Infrastructure/AdSearch.Infrastructure.csproj src/AdSearch.Infrastructure/
-COPY src/AdSearch.Relay/AdSearch.Relay.csproj src/AdSearch.Relay/
-COPY src/AdSearch.Browser/AdSearch.Browser.csproj src/AdSearch.Browser/
-COPY src/AdSearch.Sources.Abstractions/AdSearch.Sources.Abstractions.csproj src/AdSearch.Sources.Abstractions/
-COPY src/AdSearch.Sources.Google/AdSearch.Sources.Google.csproj src/AdSearch.Sources.Google/
-COPY src/AdSearch.Sources.Meta/AdSearch.Sources.Meta.csproj src/AdSearch.Sources.Meta/
-COPY src/AdSearch.Sources.TikTok/AdSearch.Sources.TikTok.csproj src/AdSearch.Sources.TikTok/
 COPY src/AdSearch.Api/AdSearch.Api.csproj src/AdSearch.Api/
 # The API carries both migration sets, so both are restored before the source is copied.
 COPY src/AdSearch.Infrastructure.Migrations.Postgres/AdSearch.Infrastructure.Migrations.Postgres.csproj src/AdSearch.Infrastructure.Migrations.Postgres/
