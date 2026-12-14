@@ -10,9 +10,6 @@
     <ProjectReference Include="..\..\src\AdVideoSearch.Domain\AdVideoSearch.Domain.csproj" />
     <ProjectReference Include="..\..\src\AdVideoSearch.Application\AdVideoSearch.Application.csproj" />
     <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure\AdVideoSearch.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure.Migrations.Postgres\AdVideoSearch.Infrastructure.Migrations.Postgres.csproj" />
-    <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure.Migrations.SqlServer\AdVideoSearch.Infrastructure.Migrations.SqlServer.csproj" />
-    <ProjectReference Include="..\AdVideoSearch.Tests.Support\AdVideoSearch.Tests.Support.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

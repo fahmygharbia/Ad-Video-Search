@@ -11,7 +11,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace AdVideoSearch.Infrastructure.Migrations.Postgres
 {
-    [DbContext(typeof(AccountsDbContext))]
+    [DbContext(typeof(PostgresAccountsDbContext))]
     [Migration("20261213213050_PlansAndSubscriptions")]
     partial class PlansAndSubscriptions
     {

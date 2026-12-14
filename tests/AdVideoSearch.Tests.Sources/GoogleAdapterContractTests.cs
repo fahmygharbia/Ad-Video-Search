@@ -8,7 +8,6 @@ using AdVideoSearch.Domain;
 using AdVideoSearch.Application.Ports;
 using AdVideoSearch.Infrastructure.Sources.Google;
 using AdVideoSearch.Infrastructure.Sources.Meta;
-using AdVideoSearch.Tests.Support;
 using AdVideoSearch.Tests.Sources.Support;
 
 namespace AdVideoSearch.Tests.Sources;

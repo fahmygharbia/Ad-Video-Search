@@ -5,9 +5,8 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using AdVideoSearch.Domain;
 using AdVideoSearch.Application.Ports;
-using AdVideoSearch.Tests.Support;
-using AdVideoSearch.Infrastructure.Sources.TikTok;
 using AdVideoSearch.Tests.Sources.Support;
+using AdVideoSearch.Infrastructure.Sources.TikTok;
 
 namespace AdVideoSearch.Tests.Sources;
 

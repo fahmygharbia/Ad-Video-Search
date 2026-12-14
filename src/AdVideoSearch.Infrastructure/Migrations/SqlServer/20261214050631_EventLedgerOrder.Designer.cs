@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace AdVideoSearch.Infrastructure.Migrations.SqlServer
 {
-    [DbContext(typeof(AccountsDbContext))]
+    [DbContext(typeof(SqlServerAccountsDbContext))]
     [Migration("20261214050631_EventLedgerOrder")]
     partial class EventLedgerOrder
     {

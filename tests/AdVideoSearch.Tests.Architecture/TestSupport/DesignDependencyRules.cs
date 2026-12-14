@@ -20,10 +20,6 @@ internal static class DesignDependencyRules
             ["AdVideoSearch.Domain"] = [],
             ["AdVideoSearch.Application"] = ["AdVideoSearch.Domain"],
             ["AdVideoSearch.Infrastructure"] = ["AdVideoSearch.Domain", "AdVideoSearch.Application"],
-            // One migration set per engine. They reference the context and nothing else, so a
-            // migration cannot reach into the application layer or the API.
-            ["AdVideoSearch.Infrastructure.Migrations.Postgres"] = ["AdVideoSearch.Infrastructure"],
-            ["AdVideoSearch.Infrastructure.Migrations.SqlServer"] = ["AdVideoSearch.Infrastructure"],
             // The worker host runs the browser adapters, so it sits above Infrastructure like any
             // other host and knows nothing of the API.
             ["AdVideoSearch.BrowserHost"] = ["AdVideoSearch.Infrastructure"],
@@ -32,10 +28,6 @@ internal static class DesignDependencyRules
                 "AdVideoSearch.Domain",
                 "AdVideoSearch.Application",
                 "AdVideoSearch.Infrastructure",
-                // The composition root carries both migration sets, because the engine is a setting
-                // rather than a build: EF loads the one the configured provider names.
-                "AdVideoSearch.Infrastructure.Migrations.Postgres",
-                "AdVideoSearch.Infrastructure.Migrations.SqlServer",
             ],
         };
 

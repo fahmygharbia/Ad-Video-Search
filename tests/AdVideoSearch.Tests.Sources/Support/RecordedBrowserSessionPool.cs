@@ -1,6 +1,6 @@
 using AdVideoSearch.Infrastructure.Browser;
 
-namespace AdVideoSearch.Tests.Support;
+namespace AdVideoSearch.Tests.Sources.Support;
 
 /// <summary>
 /// A pool that answers from a recorded document instead of a browser, so an adapter contract test

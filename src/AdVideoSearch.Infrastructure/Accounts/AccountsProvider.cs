@@ -47,12 +47,11 @@ public static class AccountsProviders
             ? AccountsProvider.Postgres
             : AccountsProvider.SqlServer;
 
-    /// <summary>The assembly holding the migrations for this provider. Each set stays in its own.</summary>
-    public static string MigrationsAssembly(AccountsProvider provider) => provider switch
-    {
-        AccountsProvider.Postgres => "AdVideoSearch.Infrastructure.Migrations.Postgres",
-        _ => "AdVideoSearch.Infrastructure.Migrations.SqlServer",
-    };
+    /// <summary>
+    /// The assembly holding the migrations. Both sets live in this one, in a folder per engine, and
+    /// each set is bound to that engine's own context type, so EF reads only the set it can apply.
+    /// </summary>
+    public static string MigrationsAssembly() => typeof(AccountsDbContext).Assembly.GetName().Name!;
 
     /// <summary>
     /// The one place that knows how to configure the account context for an engine. The host, the
@@ -67,7 +66,7 @@ public static class AccountsProviders
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        var migrations = MigrationsAssembly(provider);
+        var migrations = MigrationsAssembly();
 
         if (provider == AccountsProvider.Postgres)
         {
@@ -83,13 +82,23 @@ public static class AccountsProviders
         }
     }
 
-    /// <summary>Options for a context built outside the host: tests, tools, one-off work.</summary>
-    public static Microsoft.EntityFrameworkCore.DbContextOptions<AccountsDbContext> OptionsFor(
+    /// <summary>Options for one engine's context, built outside the host: tests, tools, one-off work.</summary>
+    public static Microsoft.EntityFrameworkCore.DbContextOptions<TContext> OptionsFor<TContext>(
         string connectionString,
         AccountsProvider provider)
+        where TContext : AccountsDbContext
     {
-        var builder = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<AccountsDbContext>();
+        var builder = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<TContext>();
         Configure(builder, connectionString, provider);
         return builder.Options;
     }
+
+    /// <summary>
+    /// A context for one engine, built outside the host. The type is the engine's own, because that
+    /// is what binds the migration set: EF reads the set that targets the context it was given.
+    /// </summary>
+    public static AccountsDbContext Create(string connectionString, AccountsProvider provider) =>
+        provider == AccountsProvider.Postgres
+            ? new PostgresAccountsDbContext(OptionsFor<PostgresAccountsDbContext>(connectionString, provider))
+            : new SqlServerAccountsDbContext(OptionsFor<SqlServerAccountsDbContext>(connectionString, provider));
 }

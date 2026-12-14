@@ -28,10 +28,21 @@ public static class AccountsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        // One setting, two engines, and each engine's migrations in an assembly of their own so the
-        // two sets cannot be confused for each other.
-        services.AddDbContext<AccountsDbContext>(options =>
-            AccountsProviders.Configure(options, connectionString, provider));
+        // One setting, two engines. Each engine has its own context type, and that is what keeps its
+        // migration set apart from the other one now that both sets live in this assembly. Everything
+        // above this point asks for the shared type and gets the engine's own context behind it.
+        if (provider == AccountsProvider.Postgres)
+        {
+            services.AddDbContext<PostgresAccountsDbContext>(options =>
+                AccountsProviders.Configure(options, connectionString, provider));
+            services.AddScoped<AccountsDbContext>(sp => sp.GetRequiredService<PostgresAccountsDbContext>());
+        }
+        else
+        {
+            services.AddDbContext<SqlServerAccountsDbContext>(options =>
+                AccountsProviders.Configure(options, connectionString, provider));
+            services.AddScoped<AccountsDbContext>(sp => sp.GetRequiredService<SqlServerAccountsDbContext>());
+        }
 
         services
             .AddIdentityCore<AccountUser>(options =>

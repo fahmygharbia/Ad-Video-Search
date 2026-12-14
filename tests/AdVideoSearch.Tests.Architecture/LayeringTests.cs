@@ -61,8 +61,6 @@ public sealed class LayeringTests
         var production = new[]
         {
             Domain, Application, Infrastructure, Api, BrowserHost,
-            "AdVideoSearch.Infrastructure.Migrations.SqlServer",
-            "AdVideoSearch.Infrastructure.Migrations.Postgres",
         };
 
         foreach (var assembly in production)

@@ -30,8 +30,8 @@ supported, and one key chooses between them:
 | --- | --- |
 | `Database:Provider` | `SqlServer` (default) or `Postgres` |
 
-Each engine has its own migration set, kept in its own assembly, and the API applies the one the
-setting names when it starts.
+Each engine has its own migration set, kept in a folder of its own inside Infrastructure and bound to
+that engine's own context type, and the API applies the one the setting names when it starts.
 
 ### With Docker
 
@@ -188,9 +188,7 @@ themselves.
 | --- | --- |
 | `src/AdVideoSearch.Domain` | The rules and nothing else: `Ads/` the cards, the capability map and the filters, `Sources/` the source identity and its rate profile, `Jobs/` the batch and download state machines, `Accounts/` and `Billing/` the quota, plan and subscription rules. References nothing. |
 | `src/AdVideoSearch.Application` | The use cases and the ports they need: `Search/`, `Accounts/`, `Billing/`, `Ports/` (the adapter contract, the fetcher contract and the types they exchange) and `Common/`. References Domain only. |
-| `src/AdVideoSearch.Infrastructure` | Every technology the product uses, one folder per responsibility: `Accounts/` (Identity and EF Core, and nowhere else), `Search/` (the HTTP fetcher and the cache), `Browser/` (the Playwright driver, the pool, the session and process lifecycle, the resource blocking, the RSS watchdog and the challenge handling), `Relay/` (the temporary file a download passes through, its sweeper and the streaming zip) and `Sources/` (the Google, Meta and TikTok adapters, one folder each). |
-| `src/AdVideoSearch.Infrastructure.Migrations.SqlServer` | The SQL Server migration set, alone in its own assembly so it cannot be applied to the wrong database. |
-| `src/AdVideoSearch.Infrastructure.Migrations.Postgres` | The Postgres migration set, kept the same way. |
+| `src/AdVideoSearch.Infrastructure` | Every technology the product uses, one folder per responsibility: `Accounts/` (Identity and EF Core, and nowhere else), `Search/` (the HTTP fetcher and the cache), `Browser/` (the Playwright driver, the pool, the session and process lifecycle, the resource blocking, the RSS watchdog and the challenge handling), `Relay/` (the temporary file a download passes through, its sweeper and the streaming zip), `Sources/` (the Google, Meta and TikTok adapters, one folder each) and `Migrations/` (one migration set per engine, `Postgres/` and `SqlServer/`, each bound to that engine's own context type so neither can be applied to the wrong database). |
 | `src/AdVideoSearch.Api` | The composition root and the routes. |
 | `src/AdVideoSearch.BrowserHost` | The loopback worker process that owns Chrome: `POST /sessions`, `POST /sessions/{id}/fetch`, `DELETE /sessions/{id}`, `GET /pool`. |
 | `frontend/` | The Angular 20 screen: the landing page, the tool, the three languages and the theme. |

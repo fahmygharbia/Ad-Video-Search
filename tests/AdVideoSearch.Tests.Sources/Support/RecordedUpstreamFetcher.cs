@@ -1,6 +1,6 @@
 using AdVideoSearch.Application.Ports;
 
-namespace AdVideoSearch.Tests.Support;
+namespace AdVideoSearch.Tests.Sources.Support;
 
 /// <summary>
 /// A fetcher that answers from recorded responses instead of the network, so an adapter test

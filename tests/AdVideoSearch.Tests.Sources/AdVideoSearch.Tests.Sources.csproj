@@ -10,7 +10,6 @@
     <ProjectReference Include="..\..\src\AdVideoSearch.Application\AdVideoSearch.Application.csproj" />
     <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure\AdVideoSearch.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\AdVideoSearch.BrowserHost\AdVideoSearch.BrowserHost.csproj" />
-    <ProjectReference Include="..\AdVideoSearch.Tests.Support\AdVideoSearch.Tests.Support.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

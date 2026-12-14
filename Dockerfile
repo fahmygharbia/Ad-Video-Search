@@ -9,9 +9,6 @@ COPY src/AdVideoSearch.Domain/AdVideoSearch.Domain.csproj src/AdVideoSearch.Doma
 COPY src/AdVideoSearch.Application/AdVideoSearch.Application.csproj src/AdVideoSearch.Application/
 COPY src/AdVideoSearch.Infrastructure/AdVideoSearch.Infrastructure.csproj src/AdVideoSearch.Infrastructure/
 COPY src/AdVideoSearch.Api/AdVideoSearch.Api.csproj src/AdVideoSearch.Api/
-# The API carries both migration sets, so both are restored before the source is copied.
-COPY src/AdVideoSearch.Infrastructure.Migrations.Postgres/AdVideoSearch.Infrastructure.Migrations.Postgres.csproj src/AdVideoSearch.Infrastructure.Migrations.Postgres/
-COPY src/AdVideoSearch.Infrastructure.Migrations.SqlServer/AdVideoSearch.Infrastructure.Migrations.SqlServer.csproj src/AdVideoSearch.Infrastructure.Migrations.SqlServer/
 RUN dotnet restore src/AdVideoSearch.Api/AdVideoSearch.Api.csproj
 
 COPY src/ src/

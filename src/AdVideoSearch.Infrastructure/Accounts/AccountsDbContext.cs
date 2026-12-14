@@ -8,9 +8,9 @@ namespace AdVideoSearch.Infrastructure.Accounts;
 /// The commercial surface's storage (design 9.1): accounts, what they agreed to, and what they have
 /// used. Nothing about ads is here, because nothing about ads is stored.
 /// </summary>
-public sealed class AccountsDbContext : IdentityDbContext<AccountUser, IdentityRole<Guid>, Guid>
+public abstract class AccountsDbContext : IdentityDbContext<AccountUser, IdentityRole<Guid>, Guid>
 {
-    public AccountsDbContext(DbContextOptions<AccountsDbContext> options)
+    protected AccountsDbContext(DbContextOptions options)
         : base(options)
     {
     }
@@ -195,5 +195,29 @@ public sealed class AccountsDbContext : IdentityDbContext<AccountUser, IdentityR
                 "SqlServer:ValueGenerationStrategy",
                 Microsoft.EntityFrameworkCore.Metadata.SqlServerValueGenerationStrategy.IdentityColumn);
         }
+    }
+}
+
+/// <summary>
+/// SQL Server's account context. The migration set that belongs to this engine is bound to this
+/// type, so EF finds that set and never the other engine's.
+/// </summary>
+public sealed class SqlServerAccountsDbContext : AccountsDbContext
+{
+    public SqlServerAccountsDbContext(DbContextOptions<SqlServerAccountsDbContext> options)
+        : base(options)
+    {
+    }
+}
+
+/// <summary>
+/// Postgres's account context, kept apart from SQL Server's for the same reason: one context type
+/// per engine is what keeps the two migration sets from being applied to the wrong database.
+/// </summary>
+public sealed class PostgresAccountsDbContext : AccountsDbContext
+{
+    public PostgresAccountsDbContext(DbContextOptions<PostgresAccountsDbContext> options)
+        : base(options)
+    {
     }
 }

@@ -11,7 +11,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace AdVideoSearch.Infrastructure.Migrations.Postgres
 {
-    [DbContext(typeof(AccountsDbContext))]
+    [DbContext(typeof(PostgresAccountsDbContext))]
     [Migration("20261214050628_EventLedgerOrder")]
     partial class EventLedgerOrder
     {

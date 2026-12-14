@@ -160,7 +160,7 @@ internal static class TestDatabases
     /// <summary>Brings one database up to the schema this engine's migrations describe.</summary>
     internal static void Migrate(string database)
     {
-        using var db = new AccountsDbContext(AccountsProviders.OptionsFor(For(database), Provider));
+        using var db = AccountsProviders.Create(For(database), Provider);
         db.Database.Migrate();
     }
 
