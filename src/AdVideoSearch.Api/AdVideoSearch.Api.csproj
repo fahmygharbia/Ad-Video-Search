@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <RootNamespace>AdVideoSearch.Api</RootNamespace>
+    <!-- Visual Studio's Manage User Secrets and `dotnet user-secrets` both find this. The file it
+         opens has the shape secrets.example.json shows at the root of the repository. -->
+    <UserSecretsId>advideosearch-api</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\AdVideoSearch.Domain\AdVideoSearch.Domain.csproj" />

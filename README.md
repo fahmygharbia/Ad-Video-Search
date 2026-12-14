@@ -33,6 +33,23 @@ supported, and one key chooses between them:
 Each engine has its own migration set, kept in a folder of its own inside Infrastructure and bound to
 that engine's own context type, and the API applies the one the setting names when it starts.
 
+### Secrets
+
+Nothing secret lives in the repository. `secrets.example.json` at the root is the shape: every
+setting a run needs, with the values left empty. In Visual Studio, right-click the API project and
+pick **Manage User Secrets**, then paste that file in and fill it. From a terminal, `dotnet
+user-secrets set "Accounts:IpHashPepper" "..." --project src/AdVideoSearch.Api` writes the same file.
+Outside development the same names come from the environment, which is how the container is given
+them.
+
+The check says what is present and what is missing, by name, and never prints a value:
+
+```bash
+dotnet run --project src/AdVideoSearch.Api -- --check-secrets
+```
+
+It exits 1 when a required setting is missing, so it works in a pipeline as well as by hand.
+
 ### With Docker
 
 ```bash

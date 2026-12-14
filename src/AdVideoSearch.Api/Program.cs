@@ -3,6 +3,7 @@ using AdVideoSearch.Domain.Jobs;
 using System.Text.Json.Serialization;
 using AdVideoSearch.Api;
 using AdVideoSearch.Api.Accounts;
+using AdVideoSearch.Api.Secrets;
 using AdVideoSearch.Application;
 using AdVideoSearch.Application.Accounts;
 using AdVideoSearch.Application.Billing;
@@ -23,6 +24,13 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// `--check-secrets` answers a question instead of starting the product: which settings a run needs,
+// and which of them are set. Names and state only, never a value.
+if (args.Contains(SecretsCheck.Switch, StringComparer.Ordinal))
+{
+    return SecretsCheck.Run(builder.Configuration, Console.Out);
+}
 
 builder.Services
     .AddOptions<RelayOptions>()
@@ -525,6 +533,9 @@ app.MapDelete("/api/downloads/{jobId:guid}", async (
 app.MapBatchRoutes();
 
 app.Run();
+
+// The entry point returns a value because `--check-secrets` answers with an exit code.
+return 0;
 
 /// <summary>Exposed so the integration tests can host the API in-process.</summary>
 public partial class Program
