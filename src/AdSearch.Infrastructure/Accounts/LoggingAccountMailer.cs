@@ -19,11 +19,11 @@ public sealed class LoggingAccountMailer : IAccountMailer
 
     public Task SendConfirmationAsync(string email, Uri link, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(link);
 
         _logger.LogInformation(
-            "Account confirmation for {Email} (no mail transport is configured, so the link is logged): {Link}",
-            email,
+            "Account confirmation requested (no mail transport is configured, so the link is logged): {Link}",
             link);
 
         return Task.CompletedTask;

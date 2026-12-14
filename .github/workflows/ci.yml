@@ -247,6 +247,13 @@ jobs:
           test "$code" = "401"
           echo "an anonymous search is refused, which means the gate is on"
 
+      # Runs while the stack is still up: the image is named by the running project, and after `down`
+      # there is no container left to ask about.
+      - name: Scan the built API image
+        run: |
+          curl -sSL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz | tar xz -C /tmp trivy
+          /tmp/trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed "$(docker compose images -q api)"
+
       - name: Container logs on failure
         if: failure()
         run: docker compose logs --no-color --tail 120
@@ -264,11 +271,6 @@ jobs:
           curl -fsS "$base/api/accounts/terms/current" > terms-postgres.json
           grep -q "terms-of-service" terms-postgres.json
           docker compose -f docker-compose.yml -f docker-compose.postgres.yml down -v --remove-orphans
-
-      - name: Scan the built API image
-        run: |
-          curl -sSL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz | tar xz -C /tmp trivy
-          /tmp/trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed "$(docker compose images -q api)"
 
       - name: Stop
         if: always()
