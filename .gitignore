@@ -7,44 +7,20 @@ obj/
 node_modules/
 dist/
 .angular/
-coverage/
-.nyc_output/
 
-# Python bytecode.
-__pycache__/
-*.py[cod]
-
-# Test and coverage output.
+# Test output from dotnet test.
 TestResults/
 *.trx
-*.coverage
-*.coveragexml
-TestResults.xml
 
-# Visual Studio and other editors. A checkout has no .vs/; an IDE or a build creates it.
+# Visual Studio state. A checkout has no .vs/; opening the solution creates it.
 .vs/
 *.user
 *.suo
-*.userosscache
-*.sln.docstates
-.idea/
 
-# Visual Studio Code, except the committed workspace settings.
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-
-# Logs and temporary files.
-*.log
-*.tmp
-
-# Local secrets. Example files stay tracked.
+# Docker Compose reads a local .env beside the compose file.
 .env
 .env.*
 !.env.example
-!*.example
 
 # Operating system files.
 .DS_Store
