@@ -10,6 +10,13 @@ public sealed class SubscriptionEventRow
 {
     public Guid Id { get; set; }
 
+    /// <summary>
+    /// The ledger's order. Two facts can share an instant, because the clock a test or a fast
+    /// administrator moves does not advance between them, so the timestamp alone cannot say which
+    /// came first. The database assigns this, and it only ever grows.
+    /// </summary>
+    public long Seq { get; set; }
+
     public Guid AccountId { get; set; }
 
     public SubscriptionEventKind Kind { get; set; }

@@ -40,6 +40,11 @@ public sealed class AccountsDbContext : IdentityDbContext<AccountUser, IdentityR
         // subtle mistakes.
         builder.Entity<AccountUser>().ToTable("users");
         builder.Entity<IdentityRole<Guid>>().ToTable("roles");
+
+        // The two audit ledgers order by an identity column as well as by time: an instant is not
+        // unique, and "which came first" is the question a ledger exists to answer.
+        ConfigureLedgerOrder(builder.Entity<PlanEventRow>().Property(row => row.Seq));
+        ConfigureLedgerOrder(builder.Entity<SubscriptionEventRow>().Property(row => row.Seq));
         builder.Entity<IdentityUserRole<Guid>>().ToTable("user_roles");
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("user_claims");
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("user_logins");
@@ -172,5 +177,23 @@ public sealed class AccountsDbContext : IdentityDbContext<AccountUser, IdentityR
             record.Property(row => row.ExternalReference).HasColumnName("external_reference").HasMaxLength(128);
             record.HasIndex(row => new { row.AccountId, row.OccurredAt });
         });
+    }
+
+    private void ConfigureLedgerOrder<T>(Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<T> property)
+    {
+        property.ValueGeneratedOnAdd();
+
+        if (Database.IsNpgsql())
+        {
+            property.HasAnnotation(
+                "Npgsql:ValueGenerationStrategy",
+                Npgsql.EntityFrameworkCore.PostgreSQL.Metadata.NpgsqlValueGenerationStrategy.IdentityByDefaultColumn);
+        }
+        else
+        {
+            property.HasAnnotation(
+                "SqlServer:ValueGenerationStrategy",
+                Microsoft.EntityFrameworkCore.Metadata.SqlServerValueGenerationStrategy.IdentityColumn);
+        }
     }
 }

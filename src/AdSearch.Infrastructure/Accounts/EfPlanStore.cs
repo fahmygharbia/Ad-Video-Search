@@ -188,6 +188,7 @@ public sealed class EfPlanStore : IPlanStore
             .AsNoTracking()
             .Where(row => row.PlanId == planId)
             .OrderByDescending(row => row.OccurredAt)
+            .ThenByDescending(row => row.Seq)
             .Take(Math.Clamp(limit, 1, 200))
             .ToListAsync(ct)
             .ConfigureAwait(false);

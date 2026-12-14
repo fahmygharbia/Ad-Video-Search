@@ -15,6 +15,9 @@ COPY src/AdSearch.Sources.Google/AdSearch.Sources.Google.csproj src/AdSearch.Sou
 COPY src/AdSearch.Sources.Meta/AdSearch.Sources.Meta.csproj src/AdSearch.Sources.Meta/
 COPY src/AdSearch.Sources.TikTok/AdSearch.Sources.TikTok.csproj src/AdSearch.Sources.TikTok/
 COPY src/AdSearch.Api/AdSearch.Api.csproj src/AdSearch.Api/
+# The API carries both migration sets, so both are restored before the source is copied.
+COPY src/AdSearch.Infrastructure.Migrations.Postgres/AdSearch.Infrastructure.Migrations.Postgres.csproj src/AdSearch.Infrastructure.Migrations.Postgres/
+COPY src/AdSearch.Infrastructure.Migrations.SqlServer/AdSearch.Infrastructure.Migrations.SqlServer.csproj src/AdSearch.Infrastructure.Migrations.SqlServer/
 RUN dotnet restore src/AdSearch.Api/AdSearch.Api.csproj
 
 COPY src/ src/
