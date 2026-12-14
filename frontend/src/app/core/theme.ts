@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
-const KEY = 'adsearch.theme';
+const KEY = 'advideosearch.theme';
 
 /**
  * Light and dark. The operating system decides by default, and CSS does that with no JavaScript at

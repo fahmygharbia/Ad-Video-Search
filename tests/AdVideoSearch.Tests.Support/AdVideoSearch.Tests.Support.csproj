@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>AdVideoSearch.Tests.Support</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AdVideoSearch.Domain\AdVideoSearch.Domain.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Application\AdVideoSearch.Application.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure\AdVideoSearch.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

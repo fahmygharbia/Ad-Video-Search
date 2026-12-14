@@ -6,8 +6,8 @@ services:
   db:
     image: postgres:18-alpine
     environment:
-      POSTGRES_DB: adsearch
-      POSTGRES_USER: adsearch
+      POSTGRES_DB: advideosearch
+      POSTGRES_USER: advideosearch
       POSTGRES_PASSWORD: local-development-only
       # The SQL Server variables above do not apply here; Compose merges environments, so they are
       # cleared rather than left to confuse the image.
@@ -21,7 +21,7 @@ services:
       # inside it itself; mounting .../data makes the image refuse to start.
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U adsearch -d adsearch"]
+      test: ["CMD-SHELL", "pg_isready -U advideosearch -d advideosearch"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -29,7 +29,7 @@ services:
   api:
     environment:
       Database__Provider: Postgres
-      ConnectionStrings__Accounts: Host=db;Port=5432;Database=adsearch;Username=adsearch;Password=local-development-only
+      ConnectionStrings__Accounts: Host=db;Port=5432;Database=advideosearch;Username=advideosearch;Password=local-development-only
 
 volumes:
   postgres-data:

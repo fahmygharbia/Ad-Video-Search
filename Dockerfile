@@ -4,18 +4,18 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # The build inputs that change least go first, so a source edit does not re-restore the world.
-COPY global.json Directory.Build.props Directory.Packages.props AdSearch.slnx ./
-COPY src/AdSearch.Domain/AdSearch.Domain.csproj src/AdSearch.Domain/
-COPY src/AdSearch.Application/AdSearch.Application.csproj src/AdSearch.Application/
-COPY src/AdSearch.Infrastructure/AdSearch.Infrastructure.csproj src/AdSearch.Infrastructure/
-COPY src/AdSearch.Api/AdSearch.Api.csproj src/AdSearch.Api/
+COPY global.json Directory.Build.props Directory.Packages.props AdVideoSearch.slnx ./
+COPY src/AdVideoSearch.Domain/AdVideoSearch.Domain.csproj src/AdVideoSearch.Domain/
+COPY src/AdVideoSearch.Application/AdVideoSearch.Application.csproj src/AdVideoSearch.Application/
+COPY src/AdVideoSearch.Infrastructure/AdVideoSearch.Infrastructure.csproj src/AdVideoSearch.Infrastructure/
+COPY src/AdVideoSearch.Api/AdVideoSearch.Api.csproj src/AdVideoSearch.Api/
 # The API carries both migration sets, so both are restored before the source is copied.
-COPY src/AdSearch.Infrastructure.Migrations.Postgres/AdSearch.Infrastructure.Migrations.Postgres.csproj src/AdSearch.Infrastructure.Migrations.Postgres/
-COPY src/AdSearch.Infrastructure.Migrations.SqlServer/AdSearch.Infrastructure.Migrations.SqlServer.csproj src/AdSearch.Infrastructure.Migrations.SqlServer/
-RUN dotnet restore src/AdSearch.Api/AdSearch.Api.csproj
+COPY src/AdVideoSearch.Infrastructure.Migrations.Postgres/AdVideoSearch.Infrastructure.Migrations.Postgres.csproj src/AdVideoSearch.Infrastructure.Migrations.Postgres/
+COPY src/AdVideoSearch.Infrastructure.Migrations.SqlServer/AdVideoSearch.Infrastructure.Migrations.SqlServer.csproj src/AdVideoSearch.Infrastructure.Migrations.SqlServer/
+RUN dotnet restore src/AdVideoSearch.Api/AdVideoSearch.Api.csproj
 
 COPY src/ src/
-RUN dotnet publish src/AdSearch.Api/AdSearch.Api.csproj --configuration Release --no-restore --output /app
+RUN dotnet publish src/AdVideoSearch.Api/AdVideoSearch.Api.csproj --configuration Release --no-restore --output /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
@@ -35,15 +35,15 @@ RUN apt-get update \
 
 # The relay writes downloads here and deletes them; the directory is a volume in compose so a
 # container restart does not leave a file behind in a layer.
-RUN mkdir -p /var/lib/adsearch/tmp && chown -R app:app /var/lib/adsearch
+RUN mkdir -p /var/lib/advideosearch/tmp && chown -R app:app /var/lib/advideosearch
 
 COPY --from=build /app ./
 
 ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production \
-    Relay__TempRoot=/var/lib/adsearch/tmp
+    Relay__TempRoot=/var/lib/advideosearch/tmp
 
 USER app
 EXPOSE 8080
 
-ENTRYPOINT ["dotnet", "AdSearch.Api.dll"]
+ENTRYPOINT ["dotnet", "AdVideoSearch.Api.dll"]

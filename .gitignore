@@ -1,0 +1,8 @@
+# Build output. A checkout has none of this, and a build regenerates it.
+bin/
+obj/
+
+# The screen's own build output and packages, which frontend/.gitignore also covers.
+node_modules/
+dist/
+.angular/

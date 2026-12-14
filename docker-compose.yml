@@ -43,13 +43,13 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Database__Provider: SqlServer
-      ConnectionStrings__Accounts: Server=db,1433;Database=adsearch;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True
+      ConnectionStrings__Accounts: Server=db,1433;Database=advideosearch;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True
       Accounts__IpHashPepper: local-compose-pepper-change-me
-      Accounts__AdministratorEmails__0: admin@adsearch.test
+      Accounts__AdministratorEmails__0: admin@advideosearch.test
       Accounts__PublicBaseUrl: http://localhost:8080/
-      Relay__TempRoot: /var/lib/adsearch/tmp
+      Relay__TempRoot: /var/lib/advideosearch/tmp
     volumes:
-      - temp-data:/var/lib/adsearch/tmp
+      - temp-data:/var/lib/advideosearch/tmp
 
   web:
     build:
@@ -65,8 +65,8 @@ volumes:
 
   # The relay's volume. PRD 8.4 criterion 10: no snapshot, no backup, no replication, and
   # encryption at rest. The labels are the deployment's own statement of that, and
-  # AdSearch.Tests.Relay reads them.
+  # AdVideoSearch.Tests.Relay reads them.
   temp-data:
     labels:
-      adsearch.backup: "none"
-      adsearch.encryption-at-rest: "required"
+      advideosearch.backup: "none"
+      advideosearch.encryption-at-rest: "required"

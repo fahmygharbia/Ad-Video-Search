@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AdVideoSearch.Domain/AdVideoSearch.Domain.csproj" />
+    <Project Path="src/AdVideoSearch.Application/AdVideoSearch.Application.csproj" />
+    <Project Path="src/AdVideoSearch.Infrastructure/AdVideoSearch.Infrastructure.csproj" />
+    <Project Path="src/AdVideoSearch.Infrastructure.Migrations.SqlServer/AdVideoSearch.Infrastructure.Migrations.SqlServer.csproj" />
+    <Project Path="src/AdVideoSearch.Infrastructure.Migrations.Postgres/AdVideoSearch.Infrastructure.Migrations.Postgres.csproj" />
+    <Project Path="src/AdVideoSearch.Api/AdVideoSearch.Api.csproj" />
+    <Project Path="src/AdVideoSearch.BrowserHost/AdVideoSearch.BrowserHost.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AdVideoSearch.Tests.Unit/AdVideoSearch.Tests.Unit.csproj" />
+    <Project Path="tests/AdVideoSearch.Tests.Sources/AdVideoSearch.Tests.Sources.csproj" />
+    <Project Path="tests/AdVideoSearch.Tests.Relay/AdVideoSearch.Tests.Relay.csproj" />
+    <Project Path="tests/AdVideoSearch.Tests.Integration/AdVideoSearch.Tests.Integration.csproj" />
+    <Project Path="tests/AdVideoSearch.Tests.Support/AdVideoSearch.Tests.Support.csproj" />
+    <Project Path="tests/AdVideoSearch.Tests.Architecture/AdVideoSearch.Tests.Architecture.csproj" />
+  </Folder>
+</Solution>

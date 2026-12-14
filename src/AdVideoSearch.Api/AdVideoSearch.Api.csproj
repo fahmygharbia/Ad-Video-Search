@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>AdVideoSearch.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AdVideoSearch.Domain\AdVideoSearch.Domain.csproj" />
+    <ProjectReference Include="..\AdVideoSearch.Application\AdVideoSearch.Application.csproj" />
+    <ProjectReference Include="..\AdVideoSearch.Infrastructure\AdVideoSearch.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Both migration sets ship with the host, because the engine is a setting rather than a build.
+         EF loads the one it needs by assembly name. -->
+    <ProjectReference Include="..\AdVideoSearch.Infrastructure.Migrations.Postgres\AdVideoSearch.Infrastructure.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\AdVideoSearch.Infrastructure.Migrations.SqlServer\AdVideoSearch.Infrastructure.Migrations.SqlServer.csproj" />
+  </ItemGroup>
+</Project>

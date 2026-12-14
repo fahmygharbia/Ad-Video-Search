@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>AdVideoSearch.Tests.Sources</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AdVideoSearch.Domain\AdVideoSearch.Domain.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Application\AdVideoSearch.Application.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure\AdVideoSearch.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.BrowserHost\AdVideoSearch.BrowserHost.csproj" />
+    <ProjectReference Include="..\AdVideoSearch.Tests.Support\AdVideoSearch.Tests.Support.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+</Project>

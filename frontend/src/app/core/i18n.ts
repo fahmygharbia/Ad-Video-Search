@@ -183,7 +183,7 @@ export class Locale {
     document.documentElement.lang = lang;
     document.documentElement.dir = this.dir();
     try {
-      localStorage.setItem('adsearch.lang', lang);
+      localStorage.setItem('advideosearch.lang', lang);
     } catch {
       // A private window that refuses storage still gets the language for this visit.
     }
@@ -197,7 +197,7 @@ export class Locale {
 
 function detect(): Lang {
   try {
-    const stored = localStorage.getItem('adsearch.lang') as Lang | null;
+    const stored = localStorage.getItem('advideosearch.lang') as Lang | null;
 
     if (stored && LANGUAGES.some((language) => language.id === stored)) {
       return stored;

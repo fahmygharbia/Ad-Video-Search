@@ -82,9 +82,9 @@ sqllocaldb start MSSQLLocalDB
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 $env:ASPNETCORE_URLS = "http://127.0.0.1:5210"
 $env:Database__Provider = "SqlServer"
-$env:ConnectionStrings__Accounts = "Server=(localdb)\MSSQLLocalDB;Database=adsearch;Trusted_Connection=True;TrustServerCertificate=True"
+$env:ConnectionStrings__Accounts = "Server=(localdb)\MSSQLLocalDB;Database=advideosearch;Trusted_Connection=True;TrustServerCertificate=True"
 
-dotnet run --project src/AdSearch.Api
+dotnet run --project src/AdVideoSearch.Api
 ```
 
 In a second PowerShell window, from the repository root:
@@ -113,8 +113,8 @@ PostgreSQL 16 or newer from <https://www.postgresql.org/download/>. Create the r
 once:
 
 ```bash
-sudo -u postgres psql -c "CREATE ROLE adsearch LOGIN PASSWORD 'local-development-only' CREATEDB;"
-sudo -u postgres psql -c "CREATE DATABASE adsearch OWNER adsearch;"
+sudo -u postgres psql -c "CREATE ROLE advideosearch LOGIN PASSWORD 'local-development-only' CREATEDB;"
+sudo -u postgres psql -c "CREATE DATABASE advideosearch OWNER advideosearch;"
 ```
 
 `CREATEDB` is for the test suite, which creates databases of its own. Then:
@@ -123,9 +123,9 @@ sudo -u postgres psql -c "CREATE DATABASE adsearch OWNER adsearch;"
 export ASPNETCORE_ENVIRONMENT=Development
 export ASPNETCORE_URLS=http://127.0.0.1:5210
 export Database__Provider=Postgres
-export ConnectionStrings__Accounts="Host=127.0.0.1;Port=5432;Database=adsearch;Username=adsearch;Password=local-development-only"
+export ConnectionStrings__Accounts="Host=127.0.0.1;Port=5432;Database=advideosearch;Username=advideosearch;Password=local-development-only"
 
-dotnet run --project src/AdSearch.Api
+dotnet run --project src/AdVideoSearch.Api
 ```
 
 and in a second terminal `cd frontend && npm ci && npm start`, then open <http://localhost:4200>.
@@ -156,7 +156,7 @@ they use runs in CI on every push, along with the Postgres one: both engines run
 | Terms | Acceptance recorded with the document version and a timestamp. A version change puts every account back through the gate. |
 | Plans and subscriptions | A plan is a row an administrator writes at runtime, with its limits and its translations. An account is on exactly one subscription, and the quota gate reads its caps from that plan. `Plans:Free` seeds the first plan once; after that the database row is the truth. |
 | Two database engines | SQL Server by default, Postgres by one setting. Each has its own migration set in its own assembly, and the whole test suite runs on both. |
-| Tests | 312: 311 .NET (67 against a real database, 4 opt-in live smoke tests) and 1 example in the screen. The database tests run on whichever engine `ADSEARCH_TEST_PROVIDER` names. |
+| Tests | 312: 311 .NET (67 against a real database, 4 opt-in live smoke tests) and 1 example in the screen. The database tests run on whichever engine `ADVIDEOSEARCH_TEST_PROVIDER` names. |
 
 ## Not here yet
 
@@ -179,26 +179,26 @@ they use runs in CI on every push, along with the Postgres one: both engines run
 Four layers, two hosts and one Angular app. There is one project per layer, and inside a layer the
 responsibility is the folder: the namespace matches the folder, and a test says so. The dependency
 rules are data rather than convention:
-`tests/AdSearch.Tests.Architecture/TestSupport/DesignDependencyRules.cs` is the single statement of
+`tests/AdVideoSearch.Tests.Architecture/TestSupport/DesignDependencyRules.cs` is the single statement of
 what each project may reference, two tests check it, one against the project files and one against
 the compiled assemblies, and `LayeringTests.cs` states the same rules again against the assemblies
 themselves.
 
 | Project | Role |
 | --- | --- |
-| `src/AdSearch.Domain` | The rules and nothing else: `Ads/` the cards, the capability map and the filters, `Sources/` the source identity and its rate profile, `Jobs/` the batch and download state machines, `Accounts/` and `Billing/` the quota, plan and subscription rules. References nothing. |
-| `src/AdSearch.Application` | The use cases and the ports they need: `Search/`, `Accounts/`, `Billing/`, `Ports/` (the adapter contract, the fetcher contract and the types they exchange) and `Common/`. References Domain only. |
-| `src/AdSearch.Infrastructure` | Every technology the product uses, one folder per responsibility: `Accounts/` (Identity and EF Core, and nowhere else), `Search/` (the HTTP fetcher and the cache), `Browser/` (the Playwright driver, the pool, the session and process lifecycle, the resource blocking, the RSS watchdog and the challenge handling), `Relay/` (the temporary file a download passes through, its sweeper and the streaming zip) and `Sources/` (the Google, Meta and TikTok adapters, one folder each). |
-| `src/AdSearch.Infrastructure.Migrations.SqlServer` | The SQL Server migration set, alone in its own assembly so it cannot be applied to the wrong database. |
-| `src/AdSearch.Infrastructure.Migrations.Postgres` | The Postgres migration set, kept the same way. |
-| `src/AdSearch.Api` | The composition root and the routes. |
-| `src/AdSearch.BrowserHost` | The loopback worker process that owns Chrome: `POST /sessions`, `POST /sessions/{id}/fetch`, `DELETE /sessions/{id}`, `GET /pool`. |
+| `src/AdVideoSearch.Domain` | The rules and nothing else: `Ads/` the cards, the capability map and the filters, `Sources/` the source identity and its rate profile, `Jobs/` the batch and download state machines, `Accounts/` and `Billing/` the quota, plan and subscription rules. References nothing. |
+| `src/AdVideoSearch.Application` | The use cases and the ports they need: `Search/`, `Accounts/`, `Billing/`, `Ports/` (the adapter contract, the fetcher contract and the types they exchange) and `Common/`. References Domain only. |
+| `src/AdVideoSearch.Infrastructure` | Every technology the product uses, one folder per responsibility: `Accounts/` (Identity and EF Core, and nowhere else), `Search/` (the HTTP fetcher and the cache), `Browser/` (the Playwright driver, the pool, the session and process lifecycle, the resource blocking, the RSS watchdog and the challenge handling), `Relay/` (the temporary file a download passes through, its sweeper and the streaming zip) and `Sources/` (the Google, Meta and TikTok adapters, one folder each). |
+| `src/AdVideoSearch.Infrastructure.Migrations.SqlServer` | The SQL Server migration set, alone in its own assembly so it cannot be applied to the wrong database. |
+| `src/AdVideoSearch.Infrastructure.Migrations.Postgres` | The Postgres migration set, kept the same way. |
+| `src/AdVideoSearch.Api` | The composition root and the routes. |
+| `src/AdVideoSearch.BrowserHost` | The loopback worker process that owns Chrome: `POST /sessions`, `POST /sessions/{id}/fetch`, `DELETE /sessions/{id}`, `GET /pool`. |
 | `frontend/` | The Angular 20 screen: the landing page, the tool, the three languages and the theme. |
 | `tests/` | One project per concern: `Unit`, `Sources`, `Relay`, `Integration`, `Architecture`, and `Support`, the fakes the other test projects share. `tests/Fixtures/` holds the captured responses they read. |
 
 ## Configuration
 
-Settings live in `src/AdSearch.Api/appsettings.json`, with `appsettings.Development.json` overriding
+Settings live in `src/AdVideoSearch.Api/appsettings.json`, with `appsettings.Development.json` overriding
 the local ones. The settings that change behaviour:
 
 | Setting | Meaning |
@@ -248,8 +248,8 @@ check nobody can fail is a check nobody reads.
 ## Build and test
 
 ```bash
-dotnet build AdSearch.slnx
-dotnet test AdSearch.slnx           # the 55 account tests need Postgres, see the M6 section
+dotnet build AdVideoSearch.slnx
+dotnet test AdVideoSearch.slnx           # the 55 account tests need Postgres, see the M6 section
 cd frontend && npm ci && npm run build && npm run test:ci
 ```
 
@@ -325,7 +325,7 @@ place (`Problems`) rather than built per endpoint:
 
 ```json
 {
-  "type": "https://adsearch.invalid/problems/quota.searches_per_hour",
+  "type": "https://advideosearch.invalid/problems/quota.searches_per_hour",
   "title": "Allowance used up",
   "status": 429,
   "detail": "You have used all 2 searches for this hour. The next one unlocks in 43 minutes.",
@@ -403,14 +403,14 @@ free plan from its own configuration:
 
 ```bash
 # SQL Server, the default engine
-ADSEARCH_TEST_PROVIDER=SqlServer \
-ADSEARCH_TEST_DB="Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True" \
-  dotnet test tests/AdSearch.Tests.Integration
+ADVIDEOSEARCH_TEST_PROVIDER=SqlServer \
+ADVIDEOSEARCH_TEST_DB="Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True" \
+  dotnet test tests/AdVideoSearch.Tests.Integration
 
 # or the same tests on Postgres
-ADSEARCH_TEST_PROVIDER=Postgres \
-ADSEARCH_TEST_DB="Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only" \
-  dotnet test tests/AdSearch.Tests.Integration
+ADVIDEOSEARCH_TEST_PROVIDER=Postgres \
+ADVIDEOSEARCH_TEST_DB="Host=127.0.0.1;Port=5432;Database=postgres;Username=advideosearch;Password=local-development-only" \
+  dotnet test tests/AdVideoSearch.Tests.Integration
 ```
 
 `PlanAdminTests` is the one that matters: it defines a plan as an administrator, puts an account on
@@ -465,7 +465,7 @@ arrived rather than from a stale file.
 ### The queue state machine, and the race M1 left open
 
 `JobState` now has `Ready` (transfer finished, file held only for the archive), `Paused`, and
-`Expired`, and `JobStateMachine` in `AdSearch.Domain` is the single statement of which state may
+`Expired`, and `JobStateMachine` in `AdVideoSearch.Domain` is the single statement of which state may
 follow which. `DownloadJob.State` has a private setter: every change goes through
 `DownloadJobStore`, which asks the machine, and `StateTransitionRuleTests` fails the build if any
 other type applies a state change.
@@ -589,8 +589,8 @@ had, and to four routes that M4 added because the screen needed them.
 
 ```bash
 # the browser host, then the API, then the app
-dotnet run --project src/AdSearch.BrowserHost
-ASPNETCORE_URLS=http://127.0.0.1:5210 dotnet run --project src/AdSearch.Api
+dotnet run --project src/AdVideoSearch.BrowserHost
+ASPNETCORE_URLS=http://127.0.0.1:5210 dotnet run --project src/AdVideoSearch.Api
 cd frontend && npm install && npm start        # port 4200, /api proxied to 5210
 ```
 
@@ -606,9 +606,9 @@ document's relay JSON. Nothing beyond M2 is here: no TikTok, no batch download, 
 
 | Path | What it is |
 | --- | --- |
-| `src/AdSearch.Infrastructure/Browser` | The pool, the session and process lifecycle, the Playwright driver, the resource blocking, the challenge handling, the RSS watchdog, the lease registry, and the client the adapter uses to reach the host. |
-| `src/AdSearch.BrowserHost` | The worker process that owns Chrome: `POST /sessions` leases a session, `POST /sessions/{id}/fetch` returns one document's HTML, `DELETE /sessions/{id}` gives it back, `GET /pool` and `GET /health` report state. Loopback only. |
-| `src/AdSearch.Infrastructure/Sources/Meta` | `MetaEndpoints` (the only place the host name appears), the URL builder, the relay-JSON brace matcher and parser, the country/query echo reader, the card mapper, the media index and the adapter. |
+| `src/AdVideoSearch.Infrastructure/Browser` | The pool, the session and process lifecycle, the Playwright driver, the resource blocking, the challenge handling, the RSS watchdog, the lease registry, and the client the adapter uses to reach the host. |
+| `src/AdVideoSearch.BrowserHost` | The worker process that owns Chrome: `POST /sessions` leases a session, `POST /sessions/{id}/fetch` returns one document's HTML, `DELETE /sessions/{id}` gives it back, `GET /pool` and `GET /health` report state. Loopback only. |
+| `src/AdVideoSearch.Infrastructure/Sources/Meta` | `MetaEndpoints` (the only place the host name appears), the URL builder, the relay-JSON brace matcher and parser, the country/query echo reader, the card mapper, the media index and the adapter. |
 | `tests/Fixtures/meta/ad-library/EG/` | The real 1.98 MB document, the real 481-byte 403 challenge, one real 969 KB mp4, and `capture.json` describing each. |
 
 ### The lifecycle the design specifies
@@ -669,23 +669,23 @@ cannot be followed is not a second page.
 
 ```bash
 # the browser host (loopback, port 5199 by default)
-dotnet run --project src/AdSearch.BrowserHost
+dotnet run --project src/AdVideoSearch.BrowserHost
 
 # the API, which finds the host at Sources:Meta:BrowserHostBaseAddress
-dotnet run --project src/AdSearch.Api
+dotnet run --project src/AdVideoSearch.Api
 ```
 
-The suite needs no network and no browser: `dotnet test AdSearch.slnx`. Two groups are opt-in:
+The suite needs no network and no browser: `dotnet test AdVideoSearch.slnx`. Two groups are opt-in:
 
 ```bash
 # the real site, one search and one real mp4 through the relay
-ADSEARCH_LIVE_META=1 dotnet test tests/AdSearch.Tests.Sources --filter-method "*MetaLiveSmokeTests*"
+ADVIDEOSEARCH_LIVE_META=1 dotnet test tests/AdVideoSearch.Tests.Sources --filter-method "*MetaLiveSmokeTests*"
 
 # the real site, through POST /api/search, with the browser host started by the test
-ADSEARCH_LIVE_META=1 dotnet test tests/AdSearch.Tests.Integration --filter-method "*MetaLiveApiSearchTests*"
+ADVIDEOSEARCH_LIVE_META=1 dotnet test tests/AdVideoSearch.Tests.Integration --filter-method "*MetaLiveApiSearchTests*"
 ```
 
-`tests/AdSearch.Tests.Sources` also holds the browser tests that need no network: a local challenge
+`tests/AdVideoSearch.Tests.Sources` also holds the browser tests that need no network: a local challenge
 server that answers 403 with a measured-shape challenge and then the document, with a real headless
 Chrome driving it. They cover the challenge being handled once per session, resource blocking that
 keeps every record and keeps images and fonts off the wire, session retirement, the host's HTTP
@@ -699,11 +699,11 @@ it counts running processes only; the test asserts the host's profile has none a
 
 | Path | What it is |
 | --- | --- |
-| `src/AdSearch.Infrastructure/Sources/Google` | The adapter: `f.req` body builder, page-token pager, response parser, thumbnail-fragment reader, `GoogleEndpoints` constants and the measured geo criteria ids. |
-| `src/AdSearch.Application/Search` | The pipeline: validation, quota, cache with single-flight, fan-out with a per-source deadline, partial results, dedupe and ordering, and the outcome type that says what happened to each source. |
-| `src/AdSearch.Infrastructure/Relay` | The only code that touches the file system: the temp file, Range resume, the deletion triggers, the audit trail, the byte caps. |
-| `src/AdSearch.Infrastructure` | The shared upstream fetcher (token bucket, daily ceiling, per-source timeout) and the in-process search cache. |
-| `src/AdSearch.Api` | `POST /api/search`, `GET /api/sources`, and the download routes; readiness waits for the startup sweep. |
+| `src/AdVideoSearch.Infrastructure/Sources/Google` | The adapter: `f.req` body builder, page-token pager, response parser, thumbnail-fragment reader, `GoogleEndpoints` constants and the measured geo criteria ids. |
+| `src/AdVideoSearch.Application/Search` | The pipeline: validation, quota, cache with single-flight, fan-out with a per-source deadline, partial results, dedupe and ordering, and the outcome type that says what happened to each source. |
+| `src/AdVideoSearch.Infrastructure/Relay` | The only code that touches the file system: the temp file, Range resume, the deletion triggers, the audit trail, the byte caps. |
+| `src/AdVideoSearch.Infrastructure` | The shared upstream fetcher (token bucket, daily ceiling, per-source timeout) and the in-process search cache. |
+| `src/AdVideoSearch.Api` | `POST /api/search`, `GET /api/sources`, and the download routes; readiness waits for the startup sweep. |
 | `tests/Fixtures/` | Real captured responses, and one real thumbnail, with their capture notes. |
 
 ## What the measurements changed
@@ -728,9 +728,9 @@ every Google card `downloadable: false` with the sentence the UI shows.
 
 ## The ten deletion criteria
 
-`tests/AdSearch.Tests.Relay/DeletionCriteriaTests.cs` holds one test per criterion from PRD
+`tests/AdVideoSearch.Tests.Relay/DeletionCriteriaTests.cs` holds one test per criterion from PRD
 11.8, named for it. The relay is the only assembly allowed to reference `System.IO.File`, and
-`tests/AdSearch.Tests.Architecture` proves that against the compiled IL of everything that
+`tests/AdVideoSearch.Tests.Architecture` proves that against the compiled IL of everything that
 ships, so "one component creates temporary files, one component deletes them" is a checked
 fact.
 
@@ -744,7 +744,7 @@ and the worst metadata (no run dates, no ad id, the advertiser name empty on mos
 
 | Path | What it is |
 | --- | --- |
-| `src/AdSearch.Infrastructure/Sources/TikTok` | `TikTokEndpoints` (the only place the host and its parameters appear), the signature and its salt provider, the bundle and salt readers, the top-ads parser, the card mapper, the media index and the adapter. |
+| `src/AdVideoSearch.Infrastructure/Sources/TikTok` | `TikTokEndpoints` (the only place the host and its parameters appear), the signature and its salt provider, the bundle and salt readers, the top-ads parser, the card mapper, the media index and the adapter. |
 | `tests/Fixtures/tiktok/creative-center/` | Real captured answers with the request URL beside each body, the real 1.4 KB script excerpt that carries the salt, one real 728 KB 720p mp4, and `capture.json` describing every one. |
 
 ### The signature, and what happens when it stops working
@@ -818,11 +818,11 @@ unchanged and the evidence sits in `tests/Fixtures/tiktok/creative-center/EG/`.
 
 ```bash
 # everything, offline, against the fixtures
-dotnet test tests/AdSearch.Tests.Sources
+dotnet test tests/AdVideoSearch.Tests.Sources
 
 # the one test that touches the real platform: one real search, one real 720p mp4 through the
 # relay, and the file's deletion
-ADSEARCH_LIVE_TIKTOK=1 dotnet test tests/AdSearch.Tests.Sources --filter-method "*TikTokLiveSmokeTests*"
+ADVIDEOSEARCH_LIVE_TIKTOK=1 dotnet test tests/AdVideoSearch.Tests.Sources --filter-method "*TikTokLiveSmokeTests*"
 ```
 
 The live test asserts the card shape, the platform's own count, that the media descriptor is an
@@ -852,10 +852,10 @@ Identity, the password hash and the lockout are ASP.NET Core Identity's, not thi
 | `POST /api/admin/accounts/{id}/suspend` | Stops an account: its next request is a 403 with a sentence, and sign-in is refused. |
 | `POST /api/admin/accounts/{id}/activate` | Reinstates it. |
 
-The session is a cookie (`adsearch.session`): HttpOnly, `SameSite=Strict`, `Secure` outside
+The session is a cookie (`advideosearch.session`): HttpOnly, `SameSite=Strict`, `Secure` outside
 development, sliding expiry of `Accounts:CookieDays` (30 by default). The account behind a cookie is
 re-read on every request, so a suspension takes effect on the next request rather than at the next
-cookie lifetime. The password hash is Identity's and never leaves `AdSearch.Infrastructure`; the
+cookie lifetime. The password hash is Identity's and never leaves `AdVideoSearch.Infrastructure`; the
 policy is 12 characters with upper, lower and a digit, and five wrong passwords lock the account for
 five minutes.
 
@@ -978,24 +978,24 @@ Suspension is the fifth: an administrator can stop one account without touching 
 ### Running the M6 tests
 
 The account tests need Postgres (design 11.4). They create and migrate a database of their own,
-`adsearch_test`, from the connection string in `ADSEARCH_TEST_DB`, which defaults to the compose
+`advideosearch_test`, from the connection string in `ADVIDEOSEARCH_TEST_DB`, which defaults to the compose
 database:
 
 ```bash
 # SQL Server, the default engine
-ADSEARCH_TEST_PROVIDER=SqlServer \
-ADSEARCH_TEST_DB="Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True" \
-  dotnet test tests/AdSearch.Tests.Integration
+ADVIDEOSEARCH_TEST_PROVIDER=SqlServer \
+ADVIDEOSEARCH_TEST_DB="Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True" \
+  dotnet test tests/AdVideoSearch.Tests.Integration
 
 # or the same tests on Postgres
-ADSEARCH_TEST_PROVIDER=Postgres \
-ADSEARCH_TEST_DB="Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only" \
-  dotnet test tests/AdSearch.Tests.Integration
+ADVIDEOSEARCH_TEST_PROVIDER=Postgres \
+ADVIDEOSEARCH_TEST_DB="Host=127.0.0.1;Port=5432;Database=postgres;Username=advideosearch;Password=local-development-only" \
+  dotnet test tests/AdVideoSearch.Tests.Integration
 ```
 
-The design-time tools read `ADSEARCH_DB` the same way:
+The design-time tools read `ADVIDEOSEARCH_DB` the same way:
 
 ```bash
-ADSEARCH_DB="Host=127.0.0.1;Port=5432;Database=adsearch;Username=adsearch;Password=local-development-only" \
-  dotnet ef migrations add <Name> --project src/AdSearch.Infrastructure --startup-project src/AdSearch.Infrastructure --output-dir Accounts/Migrations
+ADVIDEOSEARCH_DB="Host=127.0.0.1;Port=5432;Database=advideosearch;Username=advideosearch;Password=local-development-only" \
+  dotnet ef migrations add <Name> --project src/AdVideoSearch.Infrastructure --startup-project src/AdVideoSearch.Infrastructure --output-dir Accounts/Migrations
 ```

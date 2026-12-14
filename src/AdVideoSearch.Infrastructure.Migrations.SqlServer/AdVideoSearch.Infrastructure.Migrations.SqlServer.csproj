@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>AdVideoSearch.Infrastructure.Migrations.SqlServer</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- One migration set per engine, in its own assembly, so the two can never be applied to the
+         wrong database or edited into each other. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AdVideoSearch.Infrastructure\AdVideoSearch.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

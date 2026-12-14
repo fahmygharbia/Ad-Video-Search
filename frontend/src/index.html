@@ -11,11 +11,11 @@
   <script>
     (function () {
       try {
-        var stored = localStorage.getItem('adsearch.theme');
+        var stored = localStorage.getItem('advideosearch.theme');
         if (stored === 'light' || stored === 'dark') {
           document.documentElement.dataset.theme = stored;
         }
-        var lang = localStorage.getItem('adsearch.lang');
+        var lang = localStorage.getItem('advideosearch.lang');
         if (lang === 'ar' || lang === 'en' || lang === 'es') {
           document.documentElement.lang = lang;
           document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';

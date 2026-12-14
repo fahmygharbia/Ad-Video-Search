@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>AdVideoSearch.Tests.Architecture</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AdVideoSearch.Domain\AdVideoSearch.Domain.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Application\AdVideoSearch.Application.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure\AdVideoSearch.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure.Migrations.SqlServer\AdVideoSearch.Infrastructure.Migrations.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Infrastructure.Migrations.Postgres\AdVideoSearch.Infrastructure.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.Api\AdVideoSearch.Api.csproj" />
+    <ProjectReference Include="..\..\src\AdVideoSearch.BrowserHost\AdVideoSearch.BrowserHost.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Mono.Cecil" />
+  </ItemGroup>
+</Project>

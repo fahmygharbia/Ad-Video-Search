@@ -43,8 +43,8 @@ jobs:
     env:
       # SQL Server is the product's default engine, so it is the default path here. The account tests
       # create and migrate a database of their own, so they connect to the server's master database.
-      ADSEARCH_TEST_PROVIDER: SqlServer
-      ADSEARCH_TEST_DB: "Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True"
+      ADVIDEOSEARCH_TEST_PROVIDER: SqlServer
+      ADVIDEOSEARCH_TEST_DB: "Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True"
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
     steps:
@@ -57,26 +57,26 @@ jobs:
           dotnet-version: "10.0.405"
 
       - name: Restore
-        run: dotnet restore AdSearch.slnx
+        run: dotnet restore AdVideoSearch.slnx
 
       # GATE. Formatting is a convention with no other enforcement, and it is cheap to hold.
       - name: Formatting
-        run: dotnet format AdSearch.slnx --verify-no-changes --no-restore
+        run: dotnet format AdVideoSearch.slnx --verify-no-changes --no-restore
 
       # GATE. TreatWarningsAsErrors is in Directory.Build.props, so an analyzer finding fails here.
       - name: Build
-        run: dotnet build AdSearch.slnx --no-restore --configuration Release
+        run: dotnet build AdVideoSearch.slnx --no-restore --configuration Release
 
       # GATE. 296 tests, 4 of them opt-in live smoke tests that report as skipped.
       - name: Test
-        run: dotnet test AdSearch.slnx --no-build --configuration Release
+        run: dotnet test AdVideoSearch.slnx --no-build --configuration Release
 
       # GATE. NuGetAudit already turns a known-vulnerable package into a build warning, which the
       # build step above fails on; this asks the question in its own right and names the package.
       - name: Vulnerable packages
         run: |
           set -o pipefail
-          dotnet list AdSearch.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          dotnet list AdVideoSearch.slnx package --vulnerable --include-transitive | tee vulnerable.txt
           if grep -q "has the following vulnerable packages" vulnerable.txt; then
             echo "::error::A dependency has a known vulnerability."
             exit 1
@@ -87,7 +87,7 @@ jobs:
         continue-on-error: true
         run: |
           dotnet tool install --global dotnet-coverage
-          dotnet-coverage collect "dotnet test AdSearch.slnx --no-build --configuration Release" \
+          dotnet-coverage collect "dotnet test AdVideoSearch.slnx --no-build --configuration Release" \
             --output coverage.cobertura.xml --output-format cobertura
 
       - name: Upload coverage (advisory)
@@ -106,19 +106,19 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_DB: adsearch
-          POSTGRES_USER: adsearch
+          POSTGRES_DB: advideosearch
+          POSTGRES_USER: advideosearch
           POSTGRES_PASSWORD: local-development-only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U adsearch -d adsearch"
+          --health-cmd "pg_isready -U advideosearch -d advideosearch"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
     env:
-      ADSEARCH_TEST_PROVIDER: Postgres
-      ADSEARCH_TEST_DB: "Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only"
+      ADVIDEOSEARCH_TEST_PROVIDER: Postgres
+      ADVIDEOSEARCH_TEST_DB: "Host=127.0.0.1;Port=5432;Database=postgres;Username=advideosearch;Password=local-development-only"
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
     steps:
@@ -133,13 +133,13 @@ jobs:
       # checks live in the SQL Server job; this one exists so the Postgres path is exercised on every
       # push rather than remembered.
       - name: Restore
-        run: dotnet restore AdSearch.slnx
+        run: dotnet restore AdVideoSearch.slnx
 
       - name: Build
-        run: dotnet build AdSearch.slnx --no-restore --configuration Release
+        run: dotnet build AdVideoSearch.slnx --no-restore --configuration Release
 
       - name: Test
-        run: dotnet test AdSearch.slnx --no-build --configuration Release
+        run: dotnet test AdVideoSearch.slnx --no-build --configuration Release
 
   web:
     name: Angular build and test
@@ -309,7 +309,7 @@ jobs:
       # trusts. The other leg needs no build.
       - name: Build for CodeQL
         if: matrix.language == 'csharp'
-        run: dotnet build AdSearch.slnx --configuration Release
+        run: dotnet build AdVideoSearch.slnx --configuration Release
 
       - uses: github/codeql-action/analyze@v3
         with:
