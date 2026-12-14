@@ -18,7 +18,22 @@ This page is the way into the project: how to run it, how the code is arranged, 
 what is not there yet. The sections after it are the engineering record, written milestone by
 milestone against the technical design (v1.0, 13 December 2026).
 
-## Run the whole thing with one command
+## Run it
+
+Two ways in, both supported and both checked. Docker brings up the whole stack in one command; or
+run the API, the screen and a database directly on your machine.
+
+The database engine is a setting, not a build. **SQL Server is the default**, Postgres is equally
+supported, and one key chooses between them:
+
+| Setting | Values |
+| --- | --- |
+| `Database:Provider` | `SqlServer` (default) or `Postgres` |
+
+Each engine has its own migration set, kept in its own assembly, and the API applies the one the
+setting names when it starts.
+
+### With Docker
 
 ```bash
 docker compose up --build
@@ -28,19 +43,103 @@ Then open <http://localhost:8080>. The landing page is at `/`, the tool at `/app
 proxied to the API container so the browser sees a single origin and the session cookie needs no
 CORS.
 
-The stack is three services: Postgres 18, the API and the screen behind nginx. There is no separate
-migrate step. The API brings the schema up and seeds the roles itself before it serves its first
-request (`AccountsSchema.InitializeAsync`), so `up` is the whole story. Postgres publishes 5432 so
-the test suite can run on the host against the same database.
+That stack is SQL Server, the API and the screen behind nginx. For Postgres instead, one override
+file, same commands:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+```
 
 The compose file is a local run, not a deployment: the API runs in `Development` so the session
 cookie is not `Secure` over plain http on localhost, and every credential in it is a throwaway local
 one. The production topology is written at deploy time.
 
 One gap, stated rather than hidden: **Meta searches need the browser host, and the browser host is
-not in this stack.** It owns a real Chrome process, which needs a Chrome-capable image and the host's
-`Browser:Channel` set to the browser that image carries. Google and TikTok work from the stack as it
-is; a Meta search returns the source's own "unavailable" state until the host is added.
+not in either stack.** It owns a real Chrome process, which needs a Chrome-capable image and the
+host's `Browser:Channel` set to the browser that image carries. Google and TikTok work from the
+stack as it is; a Meta search returns the source's own "unavailable" state until the host is added.
+
+### Without Docker, on Windows (SQL Server LocalDB)
+
+Three things to install, each with its own check. You need no database server: LocalDB is a file-backed
+SQL Server that runs as your user.
+
+1. **.NET 10 SDK** from <https://dotnet.microsoft.com/download/dotnet/10.0>. Take the SDK, not just
+   the runtime. Check with `dotnet --version`: `10.0.4xx` or higher is right (`global.json` pins
+   10.0.405 and allows a newer patch).
+2. **Node 22 LTS or newer** from <https://nodejs.org/en/download>. Check with `node --version`. The
+   Angular 20 toolchain accepts `^20.19`, `^22.12` and anything from 24 up.
+3. **SQL Server Express LocalDB** from
+   <https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/sql-server-express-localdb>.
+   It comes with the SQL Server Express installer (choose LocalDB) and with Visual Studio. Check with
+   `sqllocaldb info`: `MSSQLLocalDB` should be listed.
+
+Then, in PowerShell, from the repository root:
+
+```powershell
+sqllocaldb start MSSQLLocalDB
+
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:ASPNETCORE_URLS = "http://127.0.0.1:5210"
+$env:Database__Provider = "SqlServer"
+$env:ConnectionStrings__Accounts = "Server=(localdb)\MSSQLLocalDB;Database=adsearch;Trusted_Connection=True;TrustServerCertificate=True"
+
+dotnet run --project src/AdSearch.Api
+```
+
+In a second PowerShell window, from the repository root:
+
+```powershell
+cd web
+npm ci
+npm start
+```
+
+Then open <http://localhost:4200>.
+
+There is no migrate step and no database to create by hand. The API creates the database if it is
+missing and applies that engine's migrations before it answers its first request, then seeds the
+roles, the free plan and any missing subscriptions. `ASPNETCORE_ENVIRONMENT=Development` matters: it
+is what supplies the terms documents, the development pepper, and a cookie that is not `Secure` over
+plain http on localhost.
+
+The connection string above is the one to use. If you would rather point at a full SQL Server, change
+`Server=` and the credentials and keep everything else.
+
+### Without Docker, on Linux or macOS (Postgres)
+
+The same steps, with Postgres as the engine. Install the .NET 10 SDK and Node as above, then
+PostgreSQL 16 or newer from <https://www.postgresql.org/download/>. Create the role and the database
+once:
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE adsearch LOGIN PASSWORD 'local-development-only' CREATEDB;"
+sudo -u postgres psql -c "CREATE DATABASE adsearch OWNER adsearch;"
+```
+
+`CREATEDB` is for the test suite, which creates databases of its own. Then:
+
+```bash
+export ASPNETCORE_ENVIRONMENT=Development
+export ASPNETCORE_URLS=http://127.0.0.1:5210
+export Database__Provider=Postgres
+export ConnectionStrings__Accounts="Host=127.0.0.1;Port=5432;Database=adsearch;Username=adsearch;Password=local-development-only"
+
+dotnet run --project src/AdSearch.Api
+```
+
+and in a second terminal `cd web && npm ci && npm start`, then open <http://localhost:4200>.
+
+### What running it this way was checked against
+
+The Linux steps above were run as written, with no Docker involved: PostgreSQL 17.12 running directly
+on the machine, the API up on `127.0.0.1:5210` about five seconds after `dotnet run`, the dev server
+on 4200 about six seconds after `npm start`. The screen served its page, `/api/accounts/terms/current`
+answered 200 through the dev server's proxy, a registration through the proxy returned 201, sign-in
+returned 200, and `/api/accounts/me` returned 200 with the session cookie the browser would hold.
+
+The Windows steps are the same code path with a different connection string, and the SQL Server path
+they use runs in CI on every push, along with the Postgres one: both engines run the whole suite.
 
 ## What works today
 
@@ -56,7 +155,8 @@ is; a Meta search returns the source's own "unavailable" state until the host is
 | Quotas | Server-enforced, from the account's plan: the free plan gives 20 searches an hour, 40 a day, 30 downloads a day, one search and two downloads at a time. A refusal is a 429 with a sentence, not an empty result. |
 | Terms | Acceptance recorded with the document version and a timestamp. A version change puts every account back through the gate. |
 | Plans and subscriptions | A plan is a row an administrator writes at runtime, with its limits and its translations. An account is on exactly one subscription, and the quota gate reads its caps from that plan. `Plans:Free` seeds the first plan once; after that the database row is the truth. |
-| Tests | 312: 311 .NET (66 against a real Postgres, 4 opt-in live smoke tests) and 1 example in the screen. |
+| Two database engines | SQL Server by default, Postgres by one setting. Each has its own migration set in its own assembly, and the whole test suite runs on both. |
+| Tests | 312: 311 .NET (67 against a real database, 4 opt-in live smoke tests) and 1 example in the screen. The database tests run on whichever engine `ADSEARCH_TEST_PROVIDER` names. |
 
 ## Not here yet
 
@@ -91,26 +191,13 @@ against the compiled assemblies.
 | `src/AdSearch.Browser` | The Playwright driver, the pool, the session and process lifecycle, the resource blocking, the RSS watchdog and the challenge handling. |
 | `src/AdSearch.BrowserHost` | The loopback worker process that owns Chrome: `POST /sessions`, `POST /sessions/{id}/fetch`, `DELETE /sessions/{id}`, `GET /pool`. |
 | `src/AdSearch.Application` | The search and download use cases. |
-| `src/AdSearch.Infrastructure` | Accounts, sessions, quotas and their migrations. Identity and EF Core live here and nowhere else. |
+| `src/AdSearch.Infrastructure` | Accounts, sessions, quotas and the provider choice. Identity and EF Core live here and nowhere else. |
+| `src/AdSearch.Infrastructure.Migrations.SqlServer` | The SQL Server migration set, alone in its own assembly so it cannot be applied to the wrong database. |
+| `src/AdSearch.Infrastructure.Migrations.Postgres` | The Postgres migration set, kept the same way. |
 | `src/AdSearch.Relay` | The temporary file a download passes through, its sweeper, and the streaming zip. |
 | `src/AdSearch.Api` | The composition root and the routes. |
 | `src/AdSearch.Sources.Testing` | The fakes and fixtures the tests share. |
 | `web/` | The Angular 20 screen: the landing page, the tool, the three languages and the theme. |
-
-## Running it without Docker
-
-Prerequisites: the .NET SDK `global.json` pins (10.0.405), Node 22 for the screen, and Postgres 18.
-
-```bash
-docker compose up -d postgres                       # accounts and the usage counters
-dotnet run --project src/AdSearch.BrowserHost       # Chrome, loopback only, port 5199
-ASPNETCORE_URLS=http://127.0.0.1:5210 dotnet run --project src/AdSearch.Api
-cd web && npm ci && npm start                       # port 4200, /api proxied to 5210
-```
-
-`Relay:TempRoot` defaults to `/var/lib/adsearch/tmp`, which the compose service mounts as a volume.
-Running the API directly on a machine where that path is not writable means pointing
-`Relay__TempRoot` somewhere writable first.
 
 ## Configuration
 
@@ -119,7 +206,8 @@ the local ones. The settings that change behaviour:
 
 | Setting | Meaning |
 | --- | --- |
-| `ConnectionStrings:Accounts` | Postgres for accounts, sessions and usage counters. |
+| `Database:Provider` | `SqlServer` (default) or `Postgres`. Chooses the engine and, with it, which migration set the API applies. |
+| `ConnectionStrings:Accounts` | The database for accounts, sessions and usage counters, in that engine's own format. |
 | `Accounts:IpHashPepper` | Pepper for the address hash recorded with a terms acceptance. Empty in the repo; production refuses to start without it. |
 | `Accounts:AdministratorEmails` | Who is an administrator. There is no self-serve route to the admin surface. |
 | `Accounts:CookieDays` | Session cookie lifetime, 30 days by default. |
@@ -143,7 +231,8 @@ check nobody can fail is a check nobody reads.
 | --- | --- | --- |
 | `dotnet format --verify-no-changes` | **gates** | Formatting. Two whitespace faults in the tree failed it the first time it ran, and were fixed. |
 | `dotnet build` | **gates** | Analyzer findings, because `TreatWarningsAsErrors` is on, and vulnerable NuGet packages through `NuGetAudit`. |
-| `dotnet test` | **gates** | 295 tests, including the architecture tests that enforce the dependency rules. |
+| `dotnet test`, SQL Server | **gates** | 311 tests against a `mssql/server:2022` service container, including the architecture tests that enforce the dependency rules. |
+| `dotnet test`, Postgres | **gates** | The same suite, the same tests, against a `postgres:18` service container. Two jobs rather than one, so neither engine rots. |
 | `dotnet list package --vulnerable` | **gates** | Known-vulnerable NuGet packages, including transitive ones, named in the log. |
 | `dotnet-coverage` | advises | Line coverage, uploaded as an artifact. No baseline exists, so there is nothing honest to gate against yet. |
 | `npm audit --omit=dev` | **gates** | Advisories in dependencies that ship to a browser. |
@@ -316,6 +405,13 @@ test factory gets its own database, copied from one migrated template, because a
 free plan from its own configuration:
 
 ```bash
+# SQL Server, the default engine
+ADSEARCH_TEST_PROVIDER=SqlServer \
+ADSEARCH_TEST_DB="Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True" \
+  dotnet test tests/AdSearch.Tests.Integration
+
+# or the same tests on Postgres
+ADSEARCH_TEST_PROVIDER=Postgres \
 ADSEARCH_TEST_DB="Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only" \
   dotnet test tests/AdSearch.Tests.Integration
 ```
@@ -889,6 +985,13 @@ The account tests need Postgres (design 11.4). They create and migrate a databas
 database:
 
 ```bash
+# SQL Server, the default engine
+ADSEARCH_TEST_PROVIDER=SqlServer \
+ADSEARCH_TEST_DB="Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True" \
+  dotnet test tests/AdSearch.Tests.Integration
+
+# or the same tests on Postgres
+ADSEARCH_TEST_PROVIDER=Postgres \
 ADSEARCH_TEST_DB="Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only" \
   dotnet test tests/AdSearch.Tests.Integration
 ```

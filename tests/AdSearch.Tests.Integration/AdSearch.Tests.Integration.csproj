@@ -20,4 +20,10 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Both migration sets ship with the host, because the engine is a setting rather than a build.
+         EF loads the one it needs by assembly name. -->
+    <ProjectReference Include="..\..\src\AdSearch.Infrastructure.Migrations.Postgres\AdSearch.Infrastructure.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\..\src\AdSearch.Infrastructure.Migrations.SqlServer\AdSearch.Infrastructure.Migrations.SqlServer.csproj" />
+  </ItemGroup>
 </Project>

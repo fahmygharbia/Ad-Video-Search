@@ -104,7 +104,11 @@ if (string.IsNullOrWhiteSpace(accountsConnection))
         $"ConnectionStrings:{AccountsConfiguration.ConnectionStringName} must be set. Supply it from the environment.");
 }
 
-builder.Services.AddAccountsInfrastructure(accountsConnection);
+// SQL Server is the product's default; Postgres stays selectable with one setting.
+var accountsProvider = AccountsProviders.Parse(
+    builder.Configuration[AccountsProviders.ProviderSetting]);
+
+builder.Services.AddAccountsInfrastructure(accountsConnection, accountsProvider);
 
 // Enums travel as names on the wire, so a browser can post "Google" and read "PreviewOnly".
 builder.Services.ConfigureHttpJsonOptions(options =>

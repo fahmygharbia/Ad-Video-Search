@@ -13,4 +13,10 @@
     <ProjectReference Include="..\AdSearch.Sources.TikTok\AdSearch.Sources.TikTok.csproj" />
     <ProjectReference Include="..\AdSearch.Browser\AdSearch.Browser.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Both migration sets ship with the host, because the engine is a setting rather than a build.
+         EF loads the one it needs by assembly name. -->
+    <ProjectReference Include="..\AdSearch.Infrastructure.Migrations.Postgres\AdSearch.Infrastructure.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\AdSearch.Infrastructure.Migrations.SqlServer\AdSearch.Infrastructure.Migrations.SqlServer.csproj" />
+  </ItemGroup>
 </Project>

@@ -27,6 +27,10 @@ internal static class DesignDependencyRules
             ["AdSearch.Sources.Testing"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions", "AdSearch.Browser"],
             ["AdSearch.Application"] = ["AdSearch.Domain", "AdSearch.Sources.Abstractions"],
             ["AdSearch.Infrastructure"] = ["AdSearch.Domain", "AdSearch.Application", "AdSearch.Sources.Abstractions"],
+            // One migration set per engine. They reference the context and nothing else, so a
+            // migration cannot reach into the application layer or the API.
+            ["AdSearch.Infrastructure.Migrations.Postgres"] = ["AdSearch.Infrastructure"],
+            ["AdSearch.Infrastructure.Migrations.SqlServer"] = ["AdSearch.Infrastructure"],
             ["AdSearch.Relay"] = ["AdSearch.Domain"],
             ["AdSearch.BrowserHost"] = ["AdSearch.Browser"],
             ["AdSearch.Api"] =
@@ -40,6 +44,10 @@ internal static class DesignDependencyRules
                 "AdSearch.Sources.Google",
                 "AdSearch.Sources.TikTok",
                 "AdSearch.Browser",
+                // The composition root carries both migration sets, because the engine is a setting
+                // rather than a build: EF loads the one the configured provider names.
+                "AdSearch.Infrastructure.Migrations.Postgres",
+                "AdSearch.Infrastructure.Migrations.SqlServer",
             ],
         };
 

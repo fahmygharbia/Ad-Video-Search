@@ -20,13 +20,18 @@ public static class AccountsServiceCollectionExtensions
     /// <summary>The shortest password the product accepts. Length does more than character classes.</summary>
     public const int MinimumPasswordLength = 12;
 
-    public static IServiceCollection AddAccountsInfrastructure(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddAccountsInfrastructure(
+        this IServiceCollection services,
+        string connectionString,
+        AccountsProvider provider = AccountsProvider.SqlServer)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
+        // One setting, two engines, and each engine's migrations in an assembly of their own so the
+        // two sets cannot be confused for each other.
         services.AddDbContext<AccountsDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure(3)));
+            AccountsProviders.Configure(options, connectionString, provider));
 
         services
             .AddIdentityCore<AccountUser>(options =>

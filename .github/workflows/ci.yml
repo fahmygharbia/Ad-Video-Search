@@ -22,27 +22,29 @@ permissions:
 
 jobs:
   api:
-    name: .NET build and test
+    name: .NET build and test (SQL Server)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
-      postgres:
-        image: postgres:18-alpine
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
         env:
-          POSTGRES_DB: adsearch
-          POSTGRES_USER: adsearch
-          POSTGRES_PASSWORD: local-development-only
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Local-dev-only-2026
         ports:
-          - 5432:5432
+          - 1433:1433
         options: >-
-          --health-cmd "pg_isready -U adsearch -d adsearch"
+          --health-cmd "bash -c '</dev/tcp/127.0.0.1/1433'"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 30
+          --health-start-period 20s
     env:
-      # The account tests create and migrate a database of their own, adsearch_test, so they connect
-      # to the server's default database rather than to POSTGRES_DB.
-      ADSEARCH_TEST_DB: "Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only"
+      # SQL Server is the product's default engine, so it is the default path here. The account tests
+      # create and migrate a database of their own, so they connect to the server's master database.
+      ADSEARCH_TEST_PROVIDER: SqlServer
+      ADSEARCH_TEST_DB: "Server=127.0.0.1,1433;Database=master;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True"
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
     steps:
@@ -95,6 +97,49 @@ jobs:
           name: coverage
           path: coverage.cobertura.xml
           if-no-files-found: warn
+
+  api-postgres:
+    name: .NET tests (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: adsearch
+          POSTGRES_USER: adsearch
+          POSTGRES_PASSWORD: local-development-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U adsearch -d adsearch"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ADSEARCH_TEST_PROVIDER: Postgres
+      ADSEARCH_TEST_DB: "Host=127.0.0.1;Port=5432;Database=postgres;Username=adsearch;Password=local-development-only"
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.405"
+
+      # The same suite, the same tests, on the other engine. Formatting, vulnerability and coverage
+      # checks live in the SQL Server job; this one exists so the Postgres path is exercised on every
+      # push rather than remembered.
+      - name: Restore
+        run: dotnet restore AdSearch.slnx
+
+      - name: Build
+        run: dotnet build AdSearch.slnx --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test AdSearch.slnx --no-build --configuration Release
 
   web:
     name: Angular build and test
@@ -205,6 +250,20 @@ jobs:
       - name: Container logs on failure
         if: failure()
         run: docker compose logs --no-color --tail 120
+
+      # The Postgres route is a supported path, not a leftover, so it is started and checked too.
+      - name: Postgres stack
+        run: |
+          set -euo pipefail
+          docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build -d --wait
+          base=http://localhost:8080
+          for attempt in $(seq 1 90); do
+            if curl -fsS "$base/api/accounts/terms/current" > /dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS "$base/api/accounts/terms/current" > terms-postgres.json
+          grep -q "terms-of-service" terms-postgres.json
+          docker compose -f docker-compose.yml -f docker-compose.postgres.yml down -v --remove-orphans
 
       - name: Scan the built API image
         run: |

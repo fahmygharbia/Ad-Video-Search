@@ -1,0 +1,35 @@
+# The same stack on Postgres instead of SQL Server. Nothing here is a fallback: the two engines are
+# both supported, and this file is how the other one is chosen.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: adsearch
+      POSTGRES_USER: adsearch
+      POSTGRES_PASSWORD: local-development-only
+      # The SQL Server variables above do not apply here; Compose merges environments, so they are
+      # cleared rather than left to confuse the image.
+      ACCEPT_EULA: null
+      MSSQL_PID: null
+      MSSQL_SA_PASSWORD: null
+    ports:
+      - "5432:5432"
+    volumes:
+      # postgres 18 keeps the cluster under /var/lib/postgresql and names the versioned directory
+      # inside it itself; mounting .../data makes the image refuse to start.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adsearch -d adsearch"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    environment:
+      Database__Provider: Postgres
+      ConnectionStrings__Accounts: Host=db;Port=5432;Database=adsearch;Username=adsearch;Password=local-development-only
+
+volumes:
+  postgres-data:

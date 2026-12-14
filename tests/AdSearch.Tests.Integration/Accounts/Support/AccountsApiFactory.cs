@@ -80,6 +80,8 @@ public sealed class AccountsApiFactory : WebApplicationFactory<Program>
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseSetting("Relay:TempRoot", _tempRoot);
+        // The host chooses its engine from this setting, exactly as a deployment does.
+        builder.UseSetting("Database:Provider", AccountsDatabase.Provider.ToString());
         builder.UseSetting("ConnectionStrings:Accounts", _database);
         builder.UseSetting("Accounts:IpHashPepper", TestPepper);
         builder.UseSetting("Accounts:AdministratorEmails:0", _options.AdministratorEmail ?? AdministratorEmail);

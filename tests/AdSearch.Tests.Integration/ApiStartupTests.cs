@@ -97,7 +97,7 @@ public sealed class ApiStartupTests : IClassFixture<ApiStartupTests.Shipped>
         {
             ArgumentNullException.ThrowIfNull(builder);
 
-            builder.UseSetting("ConnectionStrings:Accounts", AccountsDatabase.ConnectionString);
+            AccountsDatabase.ApplyTo(builder);
         }
     }
 }

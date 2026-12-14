@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace AdSearch.Infrastructure.Accounts.Migrations
+namespace AdSearch.Infrastructure.Migrations.Postgres
 {
     /// <inheritdoc />
     public partial class PlansAndSubscriptions : Migration

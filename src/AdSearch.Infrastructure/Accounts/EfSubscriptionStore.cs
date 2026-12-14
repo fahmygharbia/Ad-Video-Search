@@ -154,25 +154,61 @@ public sealed class EfSubscriptionStore : ISubscriptionStore
 
     public async Task<int> BackfillAsync(Guid planId, DateTimeOffset now, CancellationToken ct)
     {
-        // One statement for the subscriptions and one for their ledger rows, both driven by the same
-        // "has no subscription" predicate, so a database from before plans is brought forward in one
-        // pass and every account that gained a plan has a fact saying so.
-        var given = await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-             WITH inserted AS (
-                 INSERT INTO subscriptions (id, account_id, plan_id, status, period_start, period_end, created_at, updated_at)
-                 SELECT gen_random_uuid(), u."Id", {planId}, {"Active"}, u."CreatedAt", NULL, {now}, {now}
-                 FROM users u
-                 WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.account_id = u."Id")
-                 RETURNING id, account_id
-             )
-             INSERT INTO subscription_events (id, account_id, kind, from_plan_code, to_plan_code, actor_account_id, actor_email, source, occurred_at, note, external_reference)
-             SELECT gen_random_uuid(), i.account_id, {"PlanAssigned"}, NULL, (SELECT code FROM plans WHERE id = {planId}), NULL, {"system"}, {"System"}, {now}, {"Backfilled at startup"}, NULL
-             FROM inserted i
-             """,
-            ct).ConfigureAwait(false);
+        // An account created before plans existed has no subscription. This brings those accounts
+        // forward, and writes the same ledger fact for each one that any other plan change writes.
+        //
+        // It is LINQ rather than one statement because the set-based version needed RETURNING, which
+        // only one of the two engines has, and because a backfill runs once against a small set: one
+        // row per account that predates plans. Both engines therefore run this same code.
+        var planCode = await _db.Plans
+            .Where(plan => plan.Id == planId)
+            .Select(plan => plan.Code)
+            .FirstAsync(ct)
+            .ConfigureAwait(false);
 
-        return given;
+        var orphans = await _db.Users
+            .Where(user => !_db.Subscriptions.Any(subscription => subscription.AccountId == user.Id))
+            .Select(user => new { user.Id, user.CreatedAt })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        if (orphans.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var account in orphans)
+        {
+            _db.Subscriptions.Add(new SubscriptionRow
+            {
+                Id = Guid.NewGuid(),
+                AccountId = account.Id,
+                PlanId = planId,
+                Status = SubscriptionStatus.Active,
+                PeriodStart = account.CreatedAt,
+                PeriodEnd = null,
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
+
+            _db.SubscriptionEvents.Add(new SubscriptionEventRow
+            {
+                Id = Guid.NewGuid(),
+                AccountId = account.Id,
+                Kind = SubscriptionEventKind.PlanAssigned,
+                FromPlanCode = null,
+                ToPlanCode = planCode,
+                ActorAccountId = null,
+                ActorEmail = "system",
+                Source = PlanChangeSource.System,
+                OccurredAt = now,
+                Note = "Backfilled at startup",
+            });
+        }
+
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        return orphans.Count;
     }
 
     private static SubscriptionRecord ToRecord(SubscriptionRow row, string planCode) =>

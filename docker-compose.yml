@@ -1,42 +1,49 @@
-# One command brings the product up: Postgres, the API and the screen.
+# One command brings the product up: the database, the API and the screen.
 #
 #   docker compose up --build        then open http://localhost:8080
+#
+# The database here is SQL Server, which is the product's default engine. Postgres is supported as an
+# equal path and is one override file away:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
 #
 # This is a local run, not a deployment. The API runs in Development so the session cookie is not
 # Secure over plain http on localhost, and every credential here is a throwaway local one.
 #
-# There is no separate migrate step: the API brings the schema up and seeds the roles itself before
-# it serves its first request (AccountsSchema.InitializeAsync), so `up` is the whole story.
+# There is no separate migrate step: the API brings the schema up and seeds the roles, the free plan
+# and any missing subscriptions itself before it serves its first request.
 services:
-  postgres:
-    image: postgres:18-alpine
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
-      POSTGRES_DB: adsearch
-      POSTGRES_USER: adsearch
-      POSTGRES_PASSWORD: local-development-only
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: Local-dev-only-2026
     ports:
-      # Published so the test suite can run on the host against the same database, as it does today.
-      - "5432:5432"
+      # Published so the test suite can run on the host against the same server.
+      - "1433:1433"
     volumes:
-      # postgres 18 keeps the cluster under /var/lib/postgresql and names the versioned directory
-      # inside it itself; mounting .../data makes the image refuse to start.
-      - postgres-data:/var/lib/postgresql
+      - mssql-data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U adsearch -d adsearch"]
+      # A TCP check rather than sqlcmd: the image's tooling path has moved between releases, and the
+      # only thing the API needs to know is that the port answers.
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/1433'"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
+      start_period: 20s
 
   api:
     build:
       context: .
       dockerfile: Dockerfile
     depends_on:
-      postgres:
+      db:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Accounts: Host=postgres;Port=5432;Database=adsearch;Username=adsearch;Password=local-development-only
+      Database__Provider: SqlServer
+      ConnectionStrings__Accounts: Server=db,1433;Database=adsearch;User Id=sa;Password=Local-dev-only-2026;TrustServerCertificate=True
       Accounts__IpHashPepper: local-compose-pepper-change-me
       Accounts__AdministratorEmails__0: admin@adsearch.test
       Accounts__PublicBaseUrl: http://localhost:8080/
@@ -54,7 +61,7 @@ services:
       - "8080:8080"
 
 volumes:
-  postgres-data:
+  mssql-data:
 
   # The relay's volume. PRD 8.4 criterion 10: no snapshot, no backup, no replication, and
   # encryption at rest. The labels are the deployment's own statement of that, and

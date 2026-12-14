@@ -16,7 +16,15 @@ public sealed class EfUsageLedger : IUsageLedger
 {
     private readonly AccountsDbContext _db;
 
-    public EfUsageLedger(AccountsDbContext db) => _db = db ?? throw new ArgumentNullException(nameof(db));
+    private readonly AccountsProvider _provider;
+
+    public EfUsageLedger(AccountsDbContext db)
+    {
+        _db = db ?? throw new ArgumentNullException(nameof(db));
+        _provider = AccountsProviders.FromDatabase(db.Database.ProviderName);
+    }
+
+    private AccountsProvider Provider => _provider;
 
     public async Task<bool> TryConsumeSearchAsync(Guid userId, UsageWindow window, DateTimeOffset now, int cap, CancellationToken ct)
     {
@@ -24,13 +32,7 @@ public sealed class EfUsageLedger : IUsageLedger
         var name = window.ToString();
 
         var affected = await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-             INSERT INTO usage_counters (user_id, "window", window_start, searches, downloads)
-             VALUES ({userId}, {name}, {start}, 1, 0)
-             ON CONFLICT (user_id, "window", window_start)
-             DO UPDATE SET searches = usage_counters.searches + 1
-             WHERE usage_counters.searches < {cap}
-             """,
+            UsageCounterSql.ConsumeSearch(Provider, userId, name, start, cap),
             ct).ConfigureAwait(false);
 
         return affected == 1;
@@ -42,13 +44,7 @@ public sealed class EfUsageLedger : IUsageLedger
         var day = UsageWindow.Day.ToString();
 
         var affected = await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-             INSERT INTO usage_counters (user_id, "window", window_start, searches, downloads)
-             VALUES ({userId}, {day}, {start}, 0, {count})
-             ON CONFLICT (user_id, "window", window_start)
-             DO UPDATE SET downloads = usage_counters.downloads + {count}
-             WHERE usage_counters.downloads + {count} <= {cap}
-             """,
+            UsageCounterSql.ConsumeDownloads(Provider, userId, day, start, count, cap),
             ct).ConfigureAwait(false);
 
         return affected == 1;
@@ -60,11 +56,7 @@ public sealed class EfUsageLedger : IUsageLedger
         var day = UsageWindow.Day.ToString();
 
         await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-             UPDATE usage_counters
-             SET downloads = CASE WHEN downloads < {count} THEN 0 ELSE downloads - {count} END
-             WHERE user_id = {userId} AND "window" = {day} AND window_start = {start}
-             """,
+            UsageCounterSql.RefundDownloads(Provider, userId, day, start, count),
             ct).ConfigureAwait(false);
     }
 

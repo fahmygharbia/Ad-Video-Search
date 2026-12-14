@@ -89,7 +89,7 @@ public sealed class MetaSourceEndpointTests
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Relay:TempRoot", tempRoot);
-            builder.UseSetting("ConnectionStrings:Accounts", AccountsDatabase.ConnectionString);
+            AccountsDatabase.ApplyTo(builder);
             builder.UseSetting("Sources:Meta:Enabled", "true");
             builder.UseSetting("Sources:Meta:BrowserHostBaseAddress", $"http://127.0.0.1:{closedBrowserHostPort}");
         });

@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace AdSearch.Infrastructure.Accounts.Migrations
+namespace AdSearch.Infrastructure.Migrations.Postgres
 {
     /// <inheritdoc />
     public partial class InitialAccounts : Migration

@@ -6,6 +6,8 @@
     <Project Path="src/AdSearch.BrowserHost/AdSearch.BrowserHost.csproj" />
     <Project Path="src/AdSearch.Domain/AdSearch.Domain.csproj" />
     <Project Path="src/AdSearch.Infrastructure/AdSearch.Infrastructure.csproj" />
+    <Project Path="src/AdSearch.Infrastructure.Migrations.Postgres/AdSearch.Infrastructure.Migrations.Postgres.csproj" />
+    <Project Path="src/AdSearch.Infrastructure.Migrations.SqlServer/AdSearch.Infrastructure.Migrations.SqlServer.csproj" />
     <Project Path="src/AdSearch.Relay/AdSearch.Relay.csproj" />
     <Project Path="src/AdSearch.Sources.Abstractions/AdSearch.Sources.Abstractions.csproj" />
     <Project Path="src/AdSearch.Sources.Google/AdSearch.Sources.Google.csproj" />
